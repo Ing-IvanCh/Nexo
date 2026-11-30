@@ -2216,6 +2216,8 @@ async function downloadInformeProyecto(projId, conDinero){
         if(x.avance!=null) filas.push(["Avance del proyecto", fmtPct(x.avance) + (x.avanceFecha ? ` (actualizado el ${x.avanceFecha})` : "")]);
         if(x.pron) filas.push(["Pronóstico al cierre", `costo ${fmtCOP(x.pron.costo)} · margen ${fmtCOP(x.pron.margen)} (${fmtPct(x.pron.margenPct)})`]);
         if(cp && cp.gastos) filas.push(["Gastos incluidos en el costo", fmtCOP(cp.gastos)]);
+        const dg = !esContrato(p) && esContratoOrdenes(p) ? desgloseServicio(p) : null;
+        if(dg) filas.push(["Costo de días de campo", fmtCOP(dg.campo)], ["Costo de movilización", `${fmtCOP(dg.mov)} (${fmtN(dg.horasMov)} h de desplazamiento + transporte ${fmtCOP(dg.transp)})`], ["Otros gastos", fmtCOP(dg.otros)]);
       }
       body += wTable(["Concepto","Valor"], [3600,6400], filas);
       if(!x.sinCostos && x.nivel!=="ok") body += wp(`Alerta: ${NIVEL_MARGEN_TXT[x.nivel].toLowerCase()} (${fmtPct(x.margenRef)} ${x.pron ? "pronosticado al cierre" : "a la fecha"}).`, {bold:true, color:"B91C1C"});
@@ -3089,7 +3091,7 @@ function renderProjCosto(p){
         <div><label>Concepto</label><input id="gf_concepto" placeholder="Ej: Tiquetes Bogotá - Yopal"></div>
         <div><label>Valor (COP)</label><input type="number" id="gf_valor" min="0" step="1" placeholder="Ej: 850000"></div>
       </div>
-      ${ordenesVigentes(p).length && (esContrato(p) || esContratoOrdenes(p) || modoOrdenes(p)) ? `<label>Orden <span class="hint">(opcional: si el gasto es de una orden)</span></label>
+      ${ordenesVigentes(p).length && esContrato(p) ? `<label>Orden <span class="hint">(opcional: si el gasto es de una orden del contrato)</span></label>
       <select id="gf_orden"><option value="">Del contrato (ninguna orden)</option>${ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>`<option value="${escH(o.id)}">${escH((o.numero||"Sin número") + (o.descripcion ? " — "+o.descripcion : ""))}</option>`).join("")}</select>` : ""}
       <button class="primary" data-act="gasto-save" data-proj="${escH(p.id)}" style="margin-top:10px">Agregar gasto</button>
     </div>`;
@@ -3149,7 +3151,9 @@ const SIN_REGRESO = "9999-12-31";   // orden sin fecha de regreso: el ingeniero 
 const ORDEN_CON_VENTA = ["En ejecución","Ejecutada pendiente de pago","Cerrada"];
 function valorOrdenOriginal(p, o){ const f = finDe(p), v = f && f.valoresOrden ? f.valoresOrden[o.id] : null; return v==null || v==="" || isNaN(Number(v)) ? null : Number(v); }
 function ordenesVigentes(p){ return (p.ordenes||[]).filter(o=>o.estado!=="Cancelada"); }
-function modoOrdenes(p){ return ordenesVigentes(p).some(o=>valorOrdenOriginal(p,o)!=null); }
+// Solo los contratos de varios años tienen rentabilidad por orden y del contrato (cupo). Servicios y proyectos tienen una
+// sola rentabilidad con su valor vendido, aunque se controlen por OC con viajes (un valor escrito en su orden se ignora).
+function modoOrdenes(p){ return esContrato(p) && ordenesVigentes(p).some(o=>valorOrdenOriginal(p,o)!=null); }
 function sumarDias(fecha, n){ const d = new Date(fecha+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
 // Reparte los registros del proyecto entre sus órdenes: primero la orden en cuyo viaje cae la fecha; si no, la orden
 // recién regresada (días de informe). Un registro cuenta en una sola orden. Devuelve {porOrden:{id:[regs]}, sinOrden:[regs]}.
@@ -3298,7 +3302,7 @@ function renderProjRentab(p){
   const mon = f.moneda || "COP";
   // Contratos: cupo + valor de cada orden. Servicios/proyectos con días o movilizaciones en su OC: valor vendido, y
   // opcionalmente el valor de la OC en la orden (así separa días de campo y movilización). Los demás: como siempre.
-  const contrato = esContrato(p), conOrdenes = ordenesVigentes(p).length > 0 && (contrato || esContratoOrdenes(p) || modoOrdenes(p)), enOrdenes = modoOrdenes(p);
+  const contrato = esContrato(p), conOrdenes = contrato && ordenesVigentes(p).length > 0, enOrdenes = modoOrdenes(p);
   const form = `<div class="ordenform">
       <div class="hint" style="margin-bottom:6px"><b>Datos de la transferencia de oferta</b> — solo los ven los administradores.</div>
       <div class="row2">
@@ -3341,7 +3345,30 @@ function renderProjRentab(p){
         <div class="hint">Semáforo: amarillo por debajo de ${MARGEN_AMARILLO} %, rojo por debajo de ${MARGEN_ROJO} %. Usa el margen al cierre cuando hay avance; si no, el margen a la fecha.</div>
       </div>`;
   }
+  if(!contrato && esContratoOrdenes(p)) res += desgloseServicioHTML(p);
   return `<h4 class="cbh">Rentabilidad</h4>${res}${puede("costos.editar") ? form : ""}`;
+}
+// Servicio o proyecto controlado por OC con viajes: de qué se compone el costo (días de campo, movilización, otros gastos).
+// Movilización = horas de desplazamiento + gastos de transporte; días de campo = el resto de horas + bono; otros = demás gastos.
+function desgloseServicio(p){
+  const c = costoProyecto(p), h = projHoras[p.id];
+  if(c.cargando || c.error || !h || !h.regs) return null;
+  const desp = h.regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal") && (Number(d.horas)||0) > 0);
+  const moMov = costoRegistros(desp).manoObra, horasMov = desp.reduce((a,d)=>a+(Number(d.horas)||0), 0);
+  const transp = gastosDe(p).filter(g=>g.categoria==="Transporte").reduce((a,g)=>a+(Number(g.valor)||0), 0);
+  const otros = c.gastos - transp;
+  return { total:c.total, mov: moMov + transp, moMov, horasMov, transp, campo: c.total - moMov - c.gastos, otros };
+}
+function desgloseServicioHTML(p){
+  const d = desgloseServicio(p);
+  if(!d || !hayCostos()) return "";
+  const pct = v => d.total > 0 ? ` <span class="hint">${fmtPct(v / d.total * 100)}</span>` : "";
+  return `<div class="kpis">
+      <div class="kpi"><div class="kpi-l">Días de campo</div><div class="kpi-v">${fmtCOP(d.campo)}${pct(d.campo)}</div></div>
+      <div class="kpi"><div class="kpi-l">Movilización</div><div class="kpi-v">${fmtCOP(d.mov)}${pct(d.mov)}</div></div>
+      <div class="kpi"><div class="kpi-l">Otros gastos</div><div class="kpi-v">${fmtCOP(d.otros)}${pct(d.otros)}</div></div>
+    </div>
+    <div class="hint" style="margin-bottom:8px">Costo del servicio por concepto. Movilización: ${fmtN(d.horasMov)} h de "${ACTIVIDAD_DESPLAZAMIENTO}" (${fmtCOP(d.moMov)}) + gastos de transporte (${fmtCOP(d.transp)}). Días de campo: las demás horas y el bono de campo. Otros gastos: hospedaje, viáticos, materiales…</div>`;
 }
 // Rentabilidad de un contrato por órdenes: cupo, venta de las órdenes, margen del contrato y tabla por orden.
 function renderRentabOrdenes(p, x){
