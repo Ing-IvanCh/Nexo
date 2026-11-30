@@ -3089,7 +3089,7 @@ function renderProjCosto(p){
       </div>
       <div class="row2">
         <div><label>Concepto</label><input id="gf_concepto" placeholder="Ej: Tiquetes Bogotá - Yopal"></div>
-        <div><label>Valor (COP)</label><input type="number" id="gf_valor" min="0" step="1" placeholder="Ej: 850000"></div>
+        <div><label>Valor (COP)</label><input id="gf_valor" ${moneyAttr(null)} placeholder="Ej: 850.000"></div>
       </div>
       ${ordenesVigentes(p).length && esContrato(p) ? `<label>Orden <span class="hint">(opcional: si el gasto es de una orden del contrato)</span></label>
       <select id="gf_orden"><option value="">Del contrato (ninguna orden)</option>${ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>`<option value="${escH(o.id)}">${escH((o.numero||"Sin número") + (o.descripcion ? " — "+o.descripcion : ""))}</option>`).join("")}</select>` : ""}
@@ -3104,7 +3104,7 @@ function renderProjCosto(p){
 async function saveGasto(projId){
   const p = projectsList.find(x=>x.id===projId); if(!p) return;
   const v = id=>{ const el=document.getElementById(id); return el ? el.value.trim() : ""; };
-  const valor = Number(v("gf_valor"));
+  const valor = parseMoney(v("gf_valor"));
   if(!v("gf_concepto")){ showMsg("Escribe el concepto del gasto.", "bad"); return; }
   if(!(valor > 0)){ showMsg("El valor del gasto debe ser mayor que cero.", "bad"); return; }
   try{
@@ -3276,6 +3276,29 @@ function rentabilidadContratoOrdenes(p, ro){
     moneda:(finDe(p)||{}).moneda||"COP", ordenes:true, ro };
 }
 const fmtPct = v => v==null || isNaN(v) ? "—" : Math.round(v)+" %";
+// Casillas de dinero: se escriben con puntos de miles (9.100.000) y coma decimal (4.150,25), como se lee en Colombia.
+function fmtMoneyInput(n){ return n==null || n==="" || isNaN(Number(n)) ? "" : Number(n).toLocaleString("es-CO", { maximumFractionDigits:2 }); }
+function moneyAttr(n){ return `type="text" inputmode="decimal" autocomplete="off" class="money" value="${fmtMoneyInput(n)}"`; }
+function parseMoney(s){
+  const t = String(s==null ? "" : s).replace(/[\s$]/g, "").replace(/\./g, "").replace(",", ".");
+  return t==="" ? null : Number(t);
+}
+// Mientras se escribe: deja solo dígitos y una coma, agrupa los miles y conserva la posición del cursor.
+function formatearMoneyVivo(el){
+  const v = el.value, pos = el.selectionStart==null ? v.length : el.selectionStart;
+  const antes = v.slice(0, pos).replace(/[^0-9,]/g, "").length;
+  let limpio = v.replace(/[^0-9,]/g, "");
+  const i = limpio.indexOf(",");
+  let ent = i>=0 ? limpio.slice(0,i) : limpio, dec = i>=0 ? limpio.slice(i+1).replace(/,/g, "").slice(0,2) : null;
+  ent = ent.replace(/^0+(?=\d)/, "");
+  const nuevo = ent.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (dec!=null ? ","+dec : "");
+  if(nuevo === v) return;
+  el.value = nuevo;
+  let n = 0, p = 0;
+  while(p < nuevo.length && n < antes){ if(/[0-9,]/.test(nuevo[p])) n++; p++; }
+  try{ el.setSelectionRange(p, p); }catch(e){}
+}
+document.addEventListener("input", e=>{ if(e.target && e.target.classList && e.target.classList.contains("money")) formatearMoneyVivo(e.target); });
 // Etiqueta corta del margen para tablas.
 function margenBadge(x){
   if(!x || x.sinTrm) return `<span class="hint">${x && x.sinTrm ? "Falta TRM" : "—"}</span>`;
@@ -3307,11 +3330,11 @@ function renderProjRentab(p){
       <div class="hint" style="margin-bottom:6px"><b>Datos de la transferencia de oferta</b> — solo los ven los administradores.</div>
       <div class="row2">
         <div><label>Moneda de la venta</label><select id="rf_moneda">${selOpts(MONEDAS_VENTA, mon)}</select></div>
-        <div><label>TRM usada <span class="hint">(solo si es USD)</span></label><input type="number" id="rf_trm" min="0" step="any" value="${f.trm!=null?f.trm:""}" placeholder="Ej: 4100"></div>
+        <div><label>TRM usada <span class="hint">(solo si es USD)</span></label><input id="rf_trm" ${moneyAttr(f.trm)} placeholder="Ej: 4.100"></div>
       </div>
       <div class="row2">
-        <div><label>${conOrdenes && contrato ? "Cupo total del contrato" : "Valor vendido"}</label><input type="number" id="rf_venta" min="0" step="any" value="${f.valorVenta!=null?f.valorVenta:""}" placeholder="Ej: 85000000"></div>
-        <div><label>Costo presupuestado <span class="hint">(opcional, si la oferta lo trae)</span></label><input type="number" id="rf_costo" min="0" step="any" value="${f.costoOferta!=null?f.costoOferta:""}" placeholder="Misma moneda"></div>
+        <div><label>${conOrdenes && contrato ? "Cupo total del contrato" : "Valor vendido"}</label><input id="rf_venta" ${moneyAttr(f.valorVenta)} placeholder="Ej: 85.000.000"></div>
+        <div><label>Costo presupuestado <span class="hint">(opcional, si la oferta lo trae)</span></label><input id="rf_costo" ${moneyAttr(f.costoOferta)} placeholder="Misma moneda"></div>
       </div>
       <div class="row2"${enOrdenes ? ' style="display:none"' : ""}>
         <div><label>% de avance del proyecto</label><input type="number" id="rf_avance" min="0" max="100" step="1" value="${f.avance!=null?f.avance:""}" placeholder="0-100"></div>
@@ -3407,7 +3430,7 @@ function formValoresOrden(p, contrato){
   const filas = ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>{
     const v = valorOrdenOriginal(p,o);
     return `<tr><td data-label="Orden"><b>${escH(o.numero||"—")}</b><div class="hint">${escH(o.fecha||"")} · ${escH(o.estado||"")}</div></td>
-      <td data-label="Valor (${escH(f.moneda||"COP")})"><input type="number" class="ov_valor" data-orden="${escH(o.id)}" min="0" step="any" value="${v!=null ? v : ""}" placeholder="Valor de la OC/OS"></td></tr>`;
+      <td data-label="Valor (${escH(f.moneda||"COP")})"><input class="ov_valor" data-orden="${escH(o.id)}" ${moneyAttr(v)} placeholder="Valor de la OC/OS"></td></tr>`;
   }).join("");
   return `<div class="ordenform">
       <div class="hint" style="margin-bottom:6px"><b>Valor de cada orden</b> — como llega en la OC/OS del cliente, en la moneda ${contrato ? "del contrato" : "de arriba"} (${escH(f.moneda||"COP")}).${contrato ? ` Las órdenes nuevas las agrega un administrador en "Órdenes de servicio y compra".` : ` Opcional: si escribes el valor de la OC aquí, la rentabilidad se calcula por la orden (separando días de campo y movilización) y el valor vendido de arriba deja de usarse.`}</div>
@@ -3417,7 +3440,7 @@ function formValoresOrden(p, contrato){
 }
 async function saveValoresOrden(projId){
   const p = projectsList.find(x=>x.id===projId); if(!p) return;
-  const vals = [...document.querySelectorAll(".ov_valor")].map(el=>({ id:el.dataset.orden, v: el.value.trim()==="" ? null : Number(el.value) }));
+  const vals = [...document.querySelectorAll(".ov_valor")].map(el=>({ id:el.dataset.orden, v: parseMoney(el.value) }));
   if(vals.some(x=>x.v!=null && (isNaN(x.v) || x.v < 0))){ showMsg("Los valores de las órdenes deben ser números positivos.", "bad"); return; }
   const prev = finDe(p) || {};
   const valoresOrden = { ...(prev.valoresOrden||{}) };
@@ -3429,7 +3452,7 @@ async function saveValoresOrden(projId){
 }
 async function saveRentab(projId){
   const p = projectsList.find(x=>x.id===projId); if(!p) return;
-  const num = id=>{ const el = document.getElementById(id); return el && el.value.trim()!=="" ? Number(el.value) : null; };
+  const num = id=>{ const el = document.getElementById(id); return el && el.value.trim()!=="" ? (el.classList.contains("money") ? parseMoney(el.value) : Number(el.value)) : null; };
   const el = document.getElementById("rf_moneda");
   const d = { codigo:p.codigo, moneda: el ? el.value : "COP", valorVenta:num("rf_venta"), trm:num("rf_trm"), costoOferta:num("rf_costo"), avance:num("rf_avance") };
   if([d.valorVenta, d.trm, d.costoOferta].some(v=>v!=null && (isNaN(v) || v < 0))){ showMsg("Los valores deben ser números positivos.", "bad"); return; }
