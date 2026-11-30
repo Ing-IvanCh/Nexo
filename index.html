@@ -342,7 +342,7 @@ tr:last-child td{border-bottom:none}
 .ronote{font-size:13px;color:var(--sub);background:var(--accent);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 10px}
 .ro [data-act="save-engineer"], .ro [data-act="ask-del-engineer"], .ro .accrow, .ro .eq_add, .ro [data-act="costos-save"],
 .ro [data-act="cb-trat"], .ro [data-act="cb-dom-pago"], .ro [data-act="cb-bono-pago"], .ro [data-act="cb-saldo-pago"], .ro [data-act="cb-save-saldo"],
-.ro [data-act="proj-save"], .ro [data-act="ask-del-proj"], .ro [data-act^="orden-"], .ro [data-act="ask-del-orden"], .ro .ordenform{display:none !important}
+.ro [data-act="proj-save"], .ro [data-act="ask-del-proj"], .ro [data-act^="orden-"], .ro [data-act="ask-del-orden"], .ro [data-act^="viaje-"], .ro [data-act="ask-del-viaje"], .ro .ordenform{display:none !important}
 /* Usuarios y accesos */
 .rolhelp{margin-top:8px;display:grid;gap:3px;font-size:12px}
 .rolchecks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:6px}
@@ -435,6 +435,7 @@ tr.prow.psel td{background:var(--accent)}
 .pbar-in.warn{background:var(--warn)}
 .pbar-in.bad{background:var(--bad)}
 .pbar-in.neutro{background:var(--sub);opacity:.55}
+.viaje{margin-bottom:4px} .vbadges{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
 .oaviso{margin-top:4px;color:var(--warn);font-weight:600}
 @media(max-width:560px){.tabs{border-radius:var(--radius-lg)}}
 
@@ -570,6 +571,7 @@ const FESTIVOS_CO = {
 };
 // Actividad que cuenta como día en campo para el bono de campo.
 const ACTIVIDAD_CAMPO = "Servicio (en campo)";
+const ACTIVIDAD_DESPLAZAMIENTO = "Desplazamiento a/desde campo";   // se controla por movilizaciones, no cuenta como día de campo
 // Abreviaturas de los días, en el orden de getUTCDay() (0 = domingo).
 const DIAS_SEMANA = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 // true si la fecha es festivo en Colombia (lista FESTIVOS_CO).
@@ -715,6 +717,7 @@ const CAP_ACCION = {
   "save-engineer":"admin", "confirm-rename":"admin", "ask-del-engineer":"admin", "confirm-del-engineer":"admin",
   "proj-new":"admin", "proj-save":"admin", "ask-del-proj":"admin", "confirm-del-proj":"admin",
   "orden-save":"admin", "orden-edit":"admin", "ask-del-orden":"admin", "confirm-del-orden":"admin",
+  "viaje-new":"admin", "viaje-edit":"admin", "viaje-save":"admin", "ask-del-viaje":"admin", "confirm-del-viaje":"admin",
   "costos-save":"costos.editar", "rent-save":"costos.editar", "orden-valores-save":"costos.editar", "gasto-save":"gastos.crear",
   "cb-trat":"comp.editar", "cb-dom-pago":"comp.editar", "cb-bono-pago":"comp.editar", "cb-saldo-pago":"comp.editar", "cb-save-saldo":"comp.editar",
   "ask-cierre":"admin", "confirm-cierre":"admin", "hist-reload":"admin",
@@ -768,6 +771,7 @@ let projFiltroEstado = "activos", projFiltroTipo = "todos", projBusca = "";
 let misHoras = null;             // horas propias del ingeniero por código de proyecto (página Mis proyectos)
 let projHoras = {};            // id -> {loading} | {rows,total,extra,n} | {error}
 let editingOrden = null;       // {proj, id} de la orden en edición
+let editingViaje = null;       // {proj, orden, id|null} del viaje que se agrega o edita
 
 // Contenedor donde se dibuja toda la app.
 const app = document.getElementById("app");
@@ -864,7 +868,7 @@ function accesibilidad(){
 let ctxPrevio = "";            // pantalla/formulario del último dibujado
 let descartarEscrito = false;  // true: el próximo dibujado NO restaura (después de guardar con éxito)
 function contextoPantalla(){
-  return [authState, loginMode, view, projSel, usrEdit, editingId, editingOrden ? editingOrden.id : "", gestEdit ? gestEdit.id : "", selectedEngineer, selectedMonth].join("|");
+  return [authState, loginMode, view, projSel, usrEdit, editingId, editingOrden ? editingOrden.id : "", editingViaje ? editingViaje.orden+"/"+(editingViaje.id||"nuevo") : "", gestEdit ? gestEdit.id : "", selectedEngineer, selectedMonth].join("|");
 }
 // Identifica un campo: su id o, si no tiene, etiqueta + clase + atributos data-* + valor fijo (casillas).
 function claveCampo(el, vistos){
@@ -1429,7 +1433,7 @@ async function ejecutarAccion(act, ds){
   if(act === "confirm-rename"){ await doRenameEngineer(Number(ds.i)); return; }
 
   if(act === "proj-open"){
-    if(projSel !== ds.id){ projSel = ds.id; editingOrden = null; pendingConfirm = null; formMsg = ""; const p = projectsList.find(x=>x.id===ds.id); if(p) loadProjHoras(p); }
+    if(projSel !== ds.id){ projSel = ds.id; editingOrden = null; editingViaje = null; pendingConfirm = null; formMsg = ""; const p = projectsList.find(x=>x.id===ds.id); if(p) loadProjHoras(p); }
     render();
     const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
     return;
@@ -1462,9 +1466,9 @@ async function ejecutarAccion(act, ds){
   if(act === "ask-del-gasto"){ pendingConfirm = {type:"deleteGasto", key: ds.id}; render(); return; }
   if(act === "confirm-del-gasto"){ await deleteGasto(ds.id); return; }
   if(act === "inf-consumo"){ await loadConsumoProyectos(true); return; }
-  if(act === "inf-proj"){ view = "proyectos"; projSel = ds.id; editingOrden = null; pendingConfirm = null; formMsg = ""; render(); const pr = projectsList.find(x=>x.id===ds.id); if(pr && !projHoras[pr.id]) loadProjHoras(pr); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
-  if(act === "proj-new"){ projSel = "__new__"; editingOrden = null; pendingConfirm = null; formMsg = ""; render(); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
-  if(act === "proj-close"){ projSel = ""; editingOrden = null; gestEdit = null; pendingConfirm = null; render(); return; }
+  if(act === "inf-proj"){ view = "proyectos"; projSel = ds.id; editingOrden = null; editingViaje = null; pendingConfirm = null; formMsg = ""; render(); const pr = projectsList.find(x=>x.id===ds.id); if(pr && !projHoras[pr.id]) loadProjHoras(pr); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if(act === "proj-new"){ projSel = "__new__"; editingOrden = null; editingViaje = null; pendingConfirm = null; formMsg = ""; render(); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if(act === "proj-close"){ projSel = ""; editingOrden = null; editingViaje = null; gestEdit = null; pendingConfirm = null; render(); return; }
   if(act === "proj-informe"){ await downloadInformeProyecto(ds.proj, ds.dinero==="1"); return; }
   if(act === "mis-horas"){ misHoras = null; await loadMisHoras(); return; }
   if(act === "proj-save"){ await saveProject(); return; }
@@ -1474,6 +1478,11 @@ async function ejecutarAccion(act, ds){
   if(act === "orden-save"){ await saveOrden(ds.proj); return; }
   if(act === "orden-edit"){ editingOrden = { proj: ds.proj, id: ds.orden }; pendingConfirm = null; openFolds.add("sec-ordenes-"+ds.proj); render(); const el = document.getElementById("of_numero"); if(el) el.focus(); return; }
   if(act === "orden-cancel"){ editingOrden = null; render(); return; }
+  if(act === "viaje-new" || act === "viaje-edit"){ editingViaje = { proj: ds.proj, orden: ds.orden, id: ds.viaje || null }; editingOrden = null; pendingConfirm = null; openFolds.add("sec-ordenes-"+ds.proj); render(); const el = document.getElementById("vf_salida"); if(el){ el.scrollIntoView({behavior:"smooth", block:"center"}); } return; }
+  if(act === "viaje-cancel"){ editingViaje = null; render(); return; }
+  if(act === "viaje-save"){ await saveViaje(); return; }
+  if(act === "ask-del-viaje"){ pendingConfirm = {type:"deleteViaje", key: ds.orden+"|"+ds.viaje}; render(); return; }
+  if(act === "confirm-del-viaje"){ await deleteViaje(ds.proj, ds.orden, ds.viaje); return; }
   if(act === "ask-del-orden"){ pendingConfirm = {type:"deleteOrden", key: ds.orden}; render(); return; }
   if(act === "confirm-del-orden"){ await deleteOrden(ds.proj, ds.orden); return; }
 }
@@ -1590,12 +1599,13 @@ async function doRenameEngineer(i){
     for(const u of usuariosList.filter(u=>u.engineer===oldName)){ const { email:_e, ...datos } = u; await db.doc("usuarios/"+u.email).set({ ...datos, engineer:newName, ...(datos.nombre===oldName ? {nombre:newName} : {}), updatedAt:new Date().toISOString() }); }
     // Proyectos donde figura como líder, en el equipo o en una orden de servicio
     for(const p of projectsList){
-      const enOrden = (p.ordenes||[]).some(o=>(o.ingenieros||[]).includes(oldName));
+      const enOrden = (p.ordenes||[]).some(o=>(o.ingenieros||[]).includes(oldName) || (o.viajes||[]).some(v=>(v.ingenieros||[]).includes(oldName)));
       if(p.lider!==oldName && !(p.equipo||[]).includes(oldName) && !enOrden) continue;
       const cambio = { updatedAt:new Date().toISOString() };
       if(p.lider===oldName) cambio.lider = newName;
       if((p.equipo||[]).includes(oldName)) cambio.equipo = p.equipo.map(n=>n===oldName?newName:n);
-      if(enOrden) cambio.ordenes = p.ordenes.map(o=>(o.ingenieros||[]).includes(oldName) ? { ...o, ingenieros:o.ingenieros.map(n=>n===oldName?newName:n) } : o);
+      const ren = l => (l||[]).map(n=>n===oldName?newName:n);
+      if(enOrden) cambio.ordenes = p.ordenes.map(o=>({ ...o, ...(o.ingenieros ? { ingenieros:ren(o.ingenieros) } : {}), ...(Array.isArray(o.viajes) ? { viajes:o.viajes.map(v=>({ ...v, ingenieros:ren(v.ingenieros) })) } : {}) }));
       await db.doc("config_projects/"+p.id).update(cambio);
     }
     // El salario está guardado con el nombre: se pasa al nombre nuevo
@@ -1732,7 +1742,7 @@ function renderProyectos(){
       <td data-label="Cliente">${escH(p.cliente||"—")}</td>
       <td data-label="Nombre">${escH(p.nombre||"—")}${p.lider?`<div class="hint">Líder: ${escH(p.lider)}</div>`:""}${oa?`<div class="hint" style="color:var(--primary)">${oa} orden(es) abierta(s)</div>`:""}${vence!=null && vence<=DIAS_AVISO_VENCIMIENTO?`<div class="hint" style="color:var(--bad)">${vence<0?"Venció":"Vence en "+vence+" días"}</div>`:""}</td>
       <td data-label="Estado"><span class="badge ${ESTADO_PROY_BADGE[est]||"b-curso"}">${escH(est)}</span></td>
-      ${verHoras ? `<td data-label="Consumo">${!presupuestoHoras(p) ? "—" : !conLineaBase(p) ? `<span class="hint">Sin línea base</span>` : consumoBadge(p)}</td>` : ""}
+      ${verHoras ? `<td data-label="Consumo">${!presupuestoHoras(p) && !esContratoOrdenes(p) ? "—" : !conLineaBase(p) ? `<span class="hint">Sin línea base</span>` : consumoBadge(p)}</td>` : ""}
       <td data-label="OC / OS">${escH(docLabel(p))}</td>
       <td data-label="Año">${p.anio||"—"}</td>
     </tr>`;
@@ -1850,7 +1860,7 @@ function renderSeccionesProyecto(p){
   if(puede("proyectos.horas")){
     const h = projHoras[p.id], c = consumoDe(p);
     const res = !h || h.loading ? "cargando…" : h.error ? "no se pudo cargar"
-      : c && c.ordenes ? (c.sinAbiertas ? `${fmtN(h.total)} h · sin órdenes abiertas` : c.pct!=null ? `órdenes abiertas ${fmtN(c.horas)} h de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %) · total ${fmtN(h.total)} h` : `${fmtN(h.total)} h`)
+      : c && c.ordenes ? (c.sinAbiertas ? `${fmtN(h.total)} h · sin órdenes abiertas` : c.pct!=null ? `órdenes abiertas ${c.diasV ? `${fmtN(c.diasE)} de ${fmtN(c.diasV)} días` : ""}${c.movV ? `${c.diasV ? " · " : ""}${c.movU} de ${fmtN(c.movV)} movilizaciones` : ""} · total ${fmtN(h.total)} h` : `${fmtN(h.total)} h`)
       : c && c.pct!=null ? `${fmtN(h.total)} h de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %)` : `${fmtN(h.total)} h`;
     out += cbFold("sec-horas-"+p.id, secTitulo("Horas registradas", res), renderProjHoras(p));
   }
@@ -2139,7 +2149,8 @@ async function downloadInformeProyecto(projId, conDinero){
   const ords = (p.ordenes||[]).slice().sort((a,b)=>(a.fecha||"").localeCompare(b.fecha||""));
   if(ords.length){
     body += wp("Órdenes de servicio y compra", {bold:true, after:80, keepNext:true});
-    body += wTable(["Número","Descripción","Días","Estado"], [2000,4800,1000,2200], ords.map(o=>[o.numero||"—", o.descripcion||"—", o.dias!=null ? fmtN(o.dias) : "—", o.estado||"—"]));
+    body += wTable(["Número","Descripción","Días (ejecutados / vendidos)","Movilizaciones (usadas / vendidas)","Estado"], [1600,3600,1500,1500,1800], ords.map(o=>{ const ej = diasEjecutados(p,o);
+      return [o.numero||"—", o.descripcion||"—", `${ej!=null ? ej : "—"} / ${o.dias!=null && o.dias!=="" ? fmtN(o.dias) : "—"}`, `${movUsadas(o)} / ${Number(o.movilizaciones) > 0 ? fmtN(o.movilizaciones) : "—"}`, o.estado||"—"]; }));
   }
 
   body += sec("Horas");
@@ -2147,10 +2158,10 @@ async function downloadInformeProyecto(projId, conDinero){
   if(esContratoOrdenes(p)){
     const ca = consumoDe(p);
     body += wp(ca.sinAbiertas ? "Órdenes abiertas: ninguna en este momento."
-      : ca.pct!=null ? `Órdenes abiertas (${ca.abiertas}): ${fmtN(ca.horas)} h de ${fmtN(ca.pres.horas)} h vendidas (${Math.round(ca.pct)} %).` : "Órdenes abiertas: sin datos.");
+      : ca.pct!=null ? `Órdenes abiertas (${ca.abiertas}): ${ca.diasV ? `${fmtN(ca.diasE)} de ${fmtN(ca.diasV)} días de campo ejecutados` : ""}${ca.movV ? `${ca.diasV ? "; " : ""}${ca.movU} de ${fmtN(ca.movV)} movilizaciones usadas` : ""}.` : "Órdenes abiertas: sin datos.");
   }
   if(c && c.pct!=null) body += wp(`${esContratoOrdenes(p) ? "En total en el contrato se" : "Se"} han registrado ${fmtN(c.horas)} h de un presupuesto de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %). ${c.disponible >= 0 ? `Quedan ${fmtN(c.disponible)} h disponibles.` : `El presupuesto se superó en ${fmtN(-c.disponible)} h.`}${c.pres.cambios ? ` El presupuesto incluye ${fmtN(c.pres.cambios)} h de cambios de alcance cobrados.` : ""}`);
-  else body += wp(`Se han registrado ${fmtN(h.total||0)} h. El proyecto no tiene presupuesto de horas.`);
+  else body += wp(esContratoOrdenes(p) ? `En total se han registrado ${fmtN(h.total||0)} h.` : `Se han registrado ${fmtN(h.total||0)} h. El proyecto no tiene presupuesto de horas.`);
   if((h.rows||[]).length) body += wTable(["Ingeniero","Horas","Horas extra","Desde","Hasta"], [3400,1500,1500,1800,1800],
     h.rows.map(r=>[r.engineer, fmtN(r.horas)+" h", r.extra ? fmtN(r.extra)+" h" : "—", r.desde||"—", r.hasta||"—"]).concat([["Total", fmtN(h.total)+" h", h.extra ? fmtN(h.extra)+" h" : "—", "", ""]]));
 
@@ -2174,8 +2185,9 @@ async function downloadInformeProyecto(projId, conDinero){
       if(ro.sinOrden && ro.sinOrden.total > 0 && hayCostos()) filas.push(["Costo fuera de las órdenes", fmtCOP(ro.sinOrden.total)]);
       body += wTable(["Concepto","Valor"], [3600,6400], filas);
       body += wp("Rentabilidad por orden", {bold:true, after:80, keepNext:true});
-      body += wTable(["Orden","Estado","Valor","Costo","Margen"], [2300,2200,1900,1900,1700], ro.filas.map(r=>[r.o.numero||"—", r.o.estado||"—",
-        r.valor!=null ? fmtCOP(r.valor) : "Sin valor", r.sinFechas ? "Sin fecha de salida" : r.costo!=null && hayCostos() ? fmtCOP(r.costo) : "—", r.margenPct!=null && hayCostos() ? fmtPct(r.margenPct) : "—"]));
+      body += wTable(["Orden","Estado","Valor","Costo","De eso, movilización","Margen"], [1800,1900,1600,1600,1700,1400], ro.filas.map(r=>[r.o.numero||"—", r.o.estado||"—",
+        r.valor!=null ? fmtCOP(r.valor) : "Sin valor", r.sinFechas ? "Sin viajes" : r.costo!=null && hayCostos() ? fmtCOP(r.costo) : "—",
+        r.sinFechas || r.costoMov==null || !hayCostos() ? "—" : fmtCOP(r.costoMov), r.margenPct!=null && hayCostos() ? fmtPct(r.margenPct) : "—"]));
       if(!x.sinVenta && !x.sinCostos && x.nivel!=="ok") body += wp(`Alerta: ${NIVEL_MARGEN_TXT[x.nivel].toLowerCase()} en el contrato (${fmtPct(x.margenPct)}).`, {bold:true, color:"B91C1C"});
     }
     else {
@@ -2450,16 +2462,29 @@ function lineaBaseAuto(p){
   return String(p.createdAt||"").slice(0,10) >= LINEA_BASE_CORTE; // creado en la app
 }
 function conLineaBase(p){ return p.lineaBase==="si" ? true : p.lineaBase==="no" ? false : lineaBaseAuto(p); }
-// Días en campo ejecutados de una orden: fechas en que los ingenieros asignados registraron "Servicio (en campo)"
-// en este proyecto entre la salida y el regreso (o hoy, si aún no regresan). Cuenta un día por ingeniero y fecha.
-// Devuelve null si a la orden le falta el ingeniero o la fecha de salida, o si las horas aún no cargan.
+// ---------- Viajes de una orden ----------
+// Una orden puede tener varios viajes (ej. 16 días de campo en 5 idas). Cada viaje: {id, ingenieros[], salida, regreso}.
+// Las órdenes anteriores guardaban un solo viaje en ingenieros/fechaSalida/fechaRegreso: se leen como el viaje 1.
+// Cada viaje con regreso consume una movilización (ida y vuelta) de las vendidas en la orden.
+function viajesDe(o){
+  if(Array.isArray(o.viajes)) return o.viajes;
+  if(o.fechaSalida || (o.ingenieros||[]).length) return [{ id:"v1", ingenieros:o.ingenieros||[], salida:o.fechaSalida||"", regreso:o.fechaRegreso||"" }];
+  return [];
+}
+function viajesConSalida(o){ return viajesDe(o).filter(v=>v.salida); }
+function ingenierosOrden(o){ return [...new Set(viajesDe(o).flatMap(v=>v.ingenieros||[]))]; }
+function movUsadas(o){ return viajesDe(o).filter(v=>v.salida && v.regreso).length; }
+function enViaje(v, d){ return (!(v.ingenieros||[]).length || v.ingenieros.includes(d.engineer)) && d.fecha >= v.salida && d.fecha <= (v.regreso || SIN_REGRESO); }
+// Días en campo ejecutados de una orden: fechas en que los ingenieros de cada viaje registraron "Servicio (en campo)"
+// en este proyecto entre la salida y el regreso (sin regreso: sigue en campo). Un día por ingeniero y fecha; el día que
+// además tenga desplazamiento cuenta igual. Devuelve null si la orden no tiene viajes con ingeniero y salida, o si las horas no cargan.
 function diasEjecutados(p, o){
   const h = projHoras[p.id];
-  if(!h || !h.regs || !(o.ingenieros||[]).length || !o.fechaSalida) return null;
-  const hasta = o.fechaRegreso || SIN_REGRESO;
+  const vs = viajesConSalida(o).filter(v=>(v.ingenieros||[]).length);
+  if(!h || !h.regs || !vs.length) return null;
   const dias = new Set();
   h.regs.forEach(d=>{
-    if(d.actividad===ACTIVIDAD_CAMPO && (Number(d.horas)||0) > 0 && o.ingenieros.includes(d.engineer) && d.fecha >= o.fechaSalida && d.fecha <= hasta) dias.add(d.engineer+"|"+d.fecha);
+    if(d.actividad===ACTIVIDAD_CAMPO && (Number(d.horas)||0) > 0 && d.fecha && vs.some(v=>enViaje(v, d))) dias.add(d.engineer+"|"+d.fecha);
   });
   return dias.size;
 }
@@ -2476,8 +2501,8 @@ function renderOrdenes(p){
       <td data-label="Orden"><b>${escH(o.numero||"—")}</b></td>
       <td data-label="Fecha">${escH(o.fecha||"—")}</td>
       <td data-label="Descripción">${escH(o.descripcion||"—")}${o.nota?`<div class="hint">${escH(o.nota)}</div>`:""}</td>
-      <td data-label="Días vendidos">${o.dias!=null && o.dias!=="" ? fmtN(o.dias)+" d" : "—"}</td>
-      <td data-label="En campo">${ordenCampoCelda(p, o)}</td>
+      <td data-label="Vendido">${o.dias!=null && o.dias!=="" ? fmtN(o.dias)+" d" : "—"}${Number(o.movilizaciones) > 0 ? `<div class="hint">${fmtN(o.movilizaciones)} movilizaciones</div>` : ""}</td>
+      <td data-label="Viajes">${ordenCampoCelda(p, o)}</td>
       <td data-label="Programada">${escH(o.fechaProgramada||"—")}</td>
       <td data-label="Estado"><select class="orden_estado" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">${selOpts(ESTADOS_ORDEN, o.estado)}</select></td>
       <td data-label="">${confirming
@@ -2496,17 +2521,22 @@ function renderOrdenes(p){
         <div><label>Fecha de la orden</label><input type="date" id="of_fecha" value="${ed.fecha||todayStr()}"></div>
       </div>
       <div class="row2">
-        <div><label>Días de servicio vendidos <span class="hint">(solicitados)</span></label><input type="number" id="of_dias" min="0" step="0.5" value="${ed.dias!=null?ed.dias:""}"></div>
+        <div><label>Días de campo vendidos <span class="hint">(solicitados)</span></label><input type="number" id="of_dias" min="0" step="0.5" value="${ed.dias!=null?ed.dias:""}"></div>
+        <div><label>Movilizaciones vendidas <span class="hint">(ida y vuelta)</span></label><input type="number" id="of_mov" min="0" step="1" value="${ed.movilizaciones!=null?ed.movilizaciones:""}" placeholder="Ej: 5"></div>
+      </div>
+      <div class="row2">
         <div><label>Fecha programada de ejecución</label><input type="date" id="of_programada" value="${ed.fechaProgramada||""}"></div>
+        <div></div>
       </div>
       <label>Descripción</label><input id="of_descripcion" value="${escH(ed.descripcion||"")}" placeholder="Ej: 6 días de mantenimiento preventivo">
-      <label>Ingeniero(s) que van a campo</label>
-      <div class="chips">${engineerNames().concat((ed.ingenieros||[]).filter(n=>!engineerNames().includes(n))).map(n=>`<label class="chip"><input type="checkbox" class="of_ing" value="${escH(n)}" ${(ed.ingenieros||[]).includes(n)?"checked":""}> ${escH(n)}</label>`).join("")}</div>
+      ${editando ? `<div class="hint" style="margin-top:6px">Los viajes de la orden se agregan y editan en su fila, columna <b>Viajes</b> (botón "＋ Viaje").</div>` : `
+      <label>Primer viaje <span class="hint">(opcional: ingeniero(s), salida y regreso; los siguientes se agregan con "＋ Viaje")</span></label>
+      <div class="chips">${engineerNames().map(n=>`<label class="chip"><input type="checkbox" class="of_ing" value="${escH(n)}"> ${escH(n)}</label>`).join("")}</div>
       <div class="row2">
-        <div><label>Salida a campo</label><input type="date" id="of_salida" value="${escH(ed.fechaSalida||"")}"></div>
-        <div><label>Regreso <span class="hint">(vacío si sigue en campo)</span></label><input type="date" id="of_regreso" value="${escH(ed.fechaRegreso||"")}"></div>
-      </div>
-      <div class="hint">Con el ingeniero y la salida, la app cuenta los días ejecutados: las fechas en que registró "${ACTIVIDAD_CAMPO}" en este proyecto entre la salida y el regreso.</div>
+        <div><label>Salida a campo</label><input type="date" id="of_salida" value=""></div>
+        <div><label>Regreso <span class="hint">(vacío si sigue en campo)</span></label><input type="date" id="of_regreso" value=""></div>
+      </div>`}
+      <div class="hint">Días ejecutados: fechas en que los ingenieros de cada viaje registraron "${ACTIVIDAD_CAMPO}" entre la salida y el regreso. Cada viaje con regreso consume una movilización.</div>
       <div class="row2">
         <div><label>Estado</label><select id="of_estado">${selOpts(ESTADOS_ORDEN, ed.estado||"Solicitada")}</select></div>
         <div><label>Nota</label><input id="of_nota" value="${escH(ed.nota||"")}" placeholder="Opcional"></div>
@@ -2518,7 +2548,7 @@ function renderOrdenes(p){
     </div>`;
   const ejecTot = ords.reduce((a,o)=>a+(diasEjecutados(p,o)||0), 0);
   const resumen = ords.length ? `${ords.length}${abiertas?` · ${abiertas} abierta(s)`:""}${diasTot?` · ${fmtN(diasTot)} días vendidos`:""}${ejecTot?` · ${ejecTot} ejecutados`:""}` : "ninguna";
-  const inner = `${rows ? cbTable(["Orden","Fecha","Descripción","Días vendidos","En campo","Programada","Estado",""], rows) : `<div class="hint">Sin órdenes registradas.</div>`}${formOrden}`;
+  const inner = `${rows ? cbTable(["Orden","Fecha","Descripción","Vendido","Viajes","Programada","Estado",""], rows) : `<div class="hint">Sin órdenes registradas.</div>`}${formViaje(p)}${formOrden}`;
   return cbFold("sec-ordenes-"+p.id, secTitulo("Órdenes de servicio y compra", resumen), inner);
 }
 // Celda "En campo" de una orden: quién fue, cuándo, y días ejecutados contra los vendidos.
@@ -2526,23 +2556,23 @@ function renderOrdenes(p){
 // orden y están cerca de esta (15 días antes de la salida o después del regreso; sin salida, cerca de la fecha programada
 // o de la fecha de la orden). Sirve para detectar fechas de salida o regreso mal escritas.
 function ventanaOrden(o){
-  const base = o.fechaSalida || o.fechaProgramada || o.fecha;
-  if(!base) return null;
-  const fin = o.fechaSalida ? (o.fechaRegreso || todayStr()) : base;
-  return { ini: o.fechaSalida || base, fin, desde: sumarDias(base, -15), hasta: sumarDias(fin, o.fechaSalida ? 15 : 45) };
+  const vs = viajesConSalida(o);
+  if(!vs.length){ const base = o.fechaProgramada || o.fecha; return base ? { ini:base, fin:base, desde:sumarDias(base,-15), hasta:sumarDias(base,45) } : null; }
+  const ini = vs.map(v=>v.salida).sort()[0];
+  const fin = vs.some(v=>!v.regreso) ? todayStr() : vs.map(v=>v.regreso).sort().slice(-1)[0];
+  return { ini, fin: fin < ini ? ini : fin, desde: sumarDias(ini, -15), hasta: sumarDias(fin < ini ? ini : fin, 15) };
 }
 function registrosFueraDeOrden(p, o){
-  const h = projHoras[p.id];
-  if(!h || !h.regs || !(o.ingenieros||[]).length || o.estado==="Cancelada" || !ventanaOrden(o)) return [];
+  const h = projHoras[p.id], ings = ingenierosOrden(o);
+  if(!h || !h.regs || !ings.length || o.estado==="Cancelada" || !ventanaOrden(o)) return [];
   const vig = ordenesVigentes(p);
-  const enAlguna = d => vig.some(x=>x.fechaSalida && (!(x.ingenieros||[]).length || x.ingenieros.includes(d.engineer))
-    && d.fecha >= x.fechaSalida && d.fecha <= (x.fechaRegreso || SIN_REGRESO));
+  const enAlguna = d => vig.some(x=>viajesConSalida(x).some(v=>enViaje(v, d)));
   const dist = (x, f)=>{ const w = ventanaOrden(x); return !w || f < w.desde || f > w.hasta ? Infinity : f < w.ini ? (new Date(w.ini) - new Date(f)) : f > w.fin ? (new Date(f) - new Date(w.fin)) : 0; };
   return h.regs.filter(d=>{
-    if(d.actividad!==ACTIVIDAD_CAMPO || !((Number(d.horas)||0) > 0) || !d.fecha || !o.ingenieros.includes(d.engineer) || enAlguna(d)) return false;
+    if(d.actividad!==ACTIVIDAD_CAMPO || !((Number(d.horas)||0) > 0) || !d.fecha || !ings.includes(d.engineer) || enAlguna(d)) return false;
     const mio = dist(o, d.fecha); if(mio===Infinity) return false;
     // Si otra orden del mismo ingeniero está más cerca, el aviso va en esa.
-    const otra = vig.filter(x=>x.id!==o.id && (x.ingenieros||[]).includes(d.engineer)).map(x=>dist(x, d.fecha));
+    const otra = vig.filter(x=>x.id!==o.id && ingenierosOrden(x).includes(d.engineer)).map(x=>dist(x, d.fecha));
     return otra.every(v=>v >= mio);
   });
 }
@@ -2551,17 +2581,71 @@ function avisoFueraDeOrden(p, o){
   if(!regs.length) return "";
   const por = {};
   regs.forEach(d=>{ const r = por[d.engineer] || (por[d.engineer] = { n:0, desde:d.fecha, hasta:d.fecha }); r.n++; if(d.fecha < r.desde) r.desde = d.fecha; if(d.fecha > r.hasta) r.hasta = d.fecha; });
-  return Object.entries(por).map(([n,r])=>`<div class="oaviso">⚠ ${escH(n)} tiene ${r.n} registro(s) en campo ${r.desde===r.hasta ? `del ${escH(r.desde)}` : `del ${escH(r.desde)} al ${escH(r.hasta)}`} que no caen en las fechas de la orden. Revisa la salida y el regreso.</div>`).join("");
+  return Object.entries(por).map(([n,r])=>`<div class="oaviso">⚠ ${escH(n)} tiene ${r.n} registro(s) en campo ${r.desde===r.hasta ? `del ${escH(r.desde)}` : `del ${escH(r.desde)} al ${escH(r.hasta)}`} que no caen en ningún viaje de la orden. Revisa las fechas de los viajes o agrega el que falta.</div>`).join("");
 }
 function ordenCampoCelda(p, o){
-  const ings = o.ingenieros||[];
-  if(!ings.length && !o.fechaSalida) return "—";   // sin ingenieros no hay aviso de registros fuera (no se sabe de quién)
-  const ej = diasEjecutados(p, o), vend = Number(o.dias)||0;
-  const pasado = ej!=null && vend > 0 && ej > vend;
-  return `${ings.length ? escH(ings.join(", ")) : `<span class="hint">Sin ingeniero</span>`}
-    <div class="hint">${o.fechaSalida ? `${escH(o.fechaSalida)} → ${o.fechaRegreso ? escH(o.fechaRegreso) : "en campo"}` : "Sin fecha de salida"}</div>
-    ${ej!=null ? `<div><span class="badge ${pasado ? "b-bloq" : "b-comp"}">${ej} d ejecutados${vend ? ` de ${fmtN(vend)}` : ""}</span></div>` : ""}
-    ${avisoFueraDeOrden(p, o)}`;
+  const vs = viajesDe(o), admin = puede("admin");
+  const ej = diasEjecutados(p, o), vend = Number(o.dias)||0, movV = Number(o.movilizaciones)||0, movU = movUsadas(o);
+  const lista = vs.map((v,i)=>{
+    const conf = pendingConfirm && pendingConfirm.type==="deleteViaje" && pendingConfirm.key===o.id+"|"+v.id;
+    return `<div class="viaje"><b>${i+1}.</b> ${(v.ingenieros||[]).length ? escH(v.ingenieros.join(", ")) : `<span class="hint">Sin ingeniero</span>`}
+      <span class="hint">${v.salida ? `${escH(v.salida)} → ${v.regreso ? escH(v.regreso) : "en campo"}` : "sin fecha de salida"}</span>
+      ${admin ? (conf ? `<span class="confirmrow">¿Quitar? <button class="tiny bad" data-act="confirm-del-viaje" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}" data-viaje="${escH(v.id)}">Sí</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
+        : `<button class="tiny" data-act="viaje-edit" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}" data-viaje="${escH(v.id)}">Editar</button> <button class="tiny bad" data-act="ask-del-viaje" data-orden="${escH(o.id)}" data-viaje="${escH(v.id)}">Quitar</button>`) : ""}</div>`;
+  }).join("");
+  return `${lista || `<span class="hint">Sin viajes</span>`}
+    <div class="vbadges">${ej!=null ? `<span class="badge ${vend > 0 && ej > vend ? "b-bloq" : "b-comp"}">${ej} d ejecutados${vend ? ` de ${fmtN(vend)}` : ""}</span>` : ""}
+    ${movV ? `<span class="badge ${movU > movV ? "b-bloq" : "b-curso"}">${movU} de ${fmtN(movV)} movilizaciones</span>` : movU ? `<span class="badge b-curso">${movU} movilización(es) usada(s)</span>` : ""}</div>
+    ${avisoFueraDeOrden(p, o)}
+    ${admin && o.estado!=="Cancelada" ? `<button class="tiny" data-act="viaje-new" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">＋ Viaje</button>` : ""}`;
+}
+// Formulario de un viaje (se abre con "＋ Viaje" o "Editar" en la fila de la orden).
+function formViaje(p){
+  if(!editingViaje || editingViaje.proj!==p.id) return "";
+  const o = (p.ordenes||[]).find(x=>x.id===editingViaje.orden); if(!o) return "";
+  const v = editingViaje.id ? (viajesDe(o).find(x=>x.id===editingViaje.id) || {}) : {};
+  const n = editingViaje.id ? viajesDe(o).findIndex(x=>x.id===editingViaje.id)+1 : viajesDe(o).length+1;
+  const nombres = engineerNames().concat((v.ingenieros||[]).filter(x=>!engineerNames().includes(x)));
+  return `<div class="ordenform" id="viajeform">
+      <div class="hint" style="margin-bottom:6px"><b>${editingViaje.id ? "Editando" : "Nuevo"} viaje ${n} de la orden ${escH(o.numero||o.descripcion||"")}</b> — cada viaje es una ida y vuelta: al poner el regreso consume una movilización.</div>
+      <label>Ingeniero(s) del viaje</label>
+      <div class="chips">${nombres.map(x=>`<label class="chip"><input type="checkbox" class="vf_ing" value="${escH(x)}" ${(v.ingenieros||[]).includes(x)?"checked":""}> ${escH(x)}</label>`).join("")}</div>
+      <div class="row2">
+        <div><label>Salida a campo</label><input type="date" id="vf_salida" value="${escH(v.salida||"")}"></div>
+        <div><label>Regreso <span class="hint">(vacío si sigue en campo)</span></label><input type="date" id="vf_regreso" value="${escH(v.regreso||"")}"></div>
+      </div>
+      <div class="hint">Días ejecutados: fechas en que los ingenieros del viaje registraron "${ACTIVIDAD_CAMPO}" entre la salida y el regreso. Las horas de "${ACTIVIDAD_DESPLAZAMIENTO}" van a la movilización.</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="primary" data-act="viaje-save" style="margin-top:0;flex:1">${editingViaje.id ? "Guardar viaje" : "Agregar viaje"}</button>
+        <button class="secondary" data-act="viaje-cancel" style="flex:1">Cancelar</button>
+      </div>
+    </div>`;
+}
+async function saveViaje(){
+  if(!editingViaje) return;
+  const p = projectsList.find(x=>x.id===editingViaje.proj); if(!p) return;
+  const o = (p.ordenes||[]).find(x=>x.id===editingViaje.orden); if(!o) return;
+  const v = id=>{ const el=document.getElementById(id); return el ? el.value.trim() : ""; };
+  const nuevo = { ingenieros:[...document.querySelectorAll(".vf_ing")].filter(x=>x.checked).map(x=>x.value), salida:v("vf_salida"), regreso:v("vf_regreso") };
+  if(!nuevo.ingenieros.length){ showMsg("Marca al menos un ingeniero del viaje.", "bad"); return; }
+  if(!nuevo.salida){ showMsg("Escribe la fecha de salida a campo.", "bad"); return; }
+  if(nuevo.regreso && nuevo.regreso < nuevo.salida){ showMsg("El regreso no puede ser antes de la salida.", "bad"); return; }
+  const viajes = viajesDe(o).map(x=>({ ...x }));
+  const id = editingViaje.id;
+  if(id){ const i = viajes.findIndex(x=>x.id===id); if(i>=0) viajes[i] = { ...viajes[i], ...nuevo }; }
+  else viajes.push({ id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...nuevo });
+  viajes.sort((a,b)=>(a.salida||"").localeCompare(b.salida||""));
+  // Desde ahora la orden guarda sus viajes en la lista; los campos de un solo viaje quedan vacíos.
+  const ordenes = (p.ordenes||[]).map(x=>x.id===o.id ? { ...x, viajes, ingenieros:[], fechaSalida:"", fechaRegreso:"" } : x);
+  editingViaje = null;
+  await saveOrdenes(p.id, ordenes, id ? "Viaje actualizado." : "Viaje agregado.");
+}
+async function deleteViaje(projId, ordenId, viajeId){
+  pendingConfirm = null;
+  const p = projectsList.find(x=>x.id===projId); if(!p) return;
+  const ordenes = (p.ordenes||[]).map(x=>x.id===ordenId ? { ...x, viajes: viajesDe(x).filter(v=>v.id!==viajeId), ingenieros:[], fechaSalida:"", fechaRegreso:"" } : x);
+  if(editingViaje && editingViaje.orden===ordenId && editingViaje.id===viajeId) editingViaje = null;
+  await saveOrdenes(projId, ordenes, "Viaje quitado.");
 }
 
 // Tabla de horas registradas por cada ingeniero en el proyecto.
@@ -2635,21 +2719,33 @@ function horasCambiosCobrados(p){ return gestion.filter(g=>g.proyId===p.id && g.
 // En contratos con órdenes (presupuesto = suma de órdenes) el consumo que alerta es el de las órdenes abiertas:
 // horas asignadas a órdenes Solicitada/Programada/En ejecución contra sus días vendidos. Al cerrar o pasar a pendiente
 // de pago una orden, sus horas salen de este contador. El acumulado de todo el contrato es consumoGeneral(p).
-function esContratoOrdenes(p){ const pr = presupuestoHoras(p); return !!(pr && pr.fuente==="órdenes"); }
+// Control por órdenes: contratos abiertos (presupuesto = suma de órdenes) y también servicios de una sola OC que
+// trae días de campo y movilizaciones (la OC se registra como orden y cada llamado como un viaje).
+function esContratoOrdenes(p){
+  const pr = presupuestoHoras(p);
+  if(pr && pr.fuente==="órdenes") return true;
+  return ordenesVigentes(p).some(o=>Number(o.dias) > 0 || Number(o.movilizaciones) > 0);
+}
 function consumoDe(p){
   if(!esContratoOrdenes(p)) return consumoGeneral(p);
+  // Contrato con órdenes: días de campo ejecutados contra vendidos y movilizaciones usadas contra vendidas, solo de las
+  // órdenes abiertas. El desplazamiento no cuenta como día (se controla por movilizaciones). El nivel es el peor de los dos.
   const ab = ordenesAbiertas(p);
-  const presH = ab.reduce((a,o)=>a+(Number(o.dias)||0)*MAX_HORAS, 0);
-  const pres = { horas:presH, base:presH, cambios:0, fuente:"órdenes abiertas" };
-  if(!(presH > 0)) return { pres, sinAbiertas:true, ordenes:true, nivel:null };
+  const diasV = ab.reduce((a,o)=>a+(Number(o.dias)||0), 0), movV = ab.reduce((a,o)=>a+(Number(o.movilizaciones)||0), 0);
+  const pres = { horas:diasV, base:diasV, cambios:0, fuente:"órdenes abiertas" };
+  if(!(diasV > 0) && !(movV > 0)) return { pres, sinAbiertas:true, ordenes:true, unidad:"d", nivel:null };
   const h = projHoras[p.id];
-  if(!h || h.loading) return { pres, cargando:true, ordenes:true };
-  if(h.error) return { pres, error:h.error, ordenes:true };
+  if(!h || h.loading) return { pres, cargando:true, ordenes:true, unidad:"d" };
+  if(h.error) return { pres, error:h.error, ordenes:true, unidad:"d" };
+  const diasE = ab.reduce((a,o)=>a+(diasEjecutados(p,o)||0), 0), movU = ab.reduce((a,o)=>a+movUsadas(o), 0);
+  const niv = pct => pct > 100 ? "bad" : pct >= PRES_ALERTA_PCT ? "warn" : "ok";
+  const pctD = diasV > 0 ? diasE / diasV * 100 : null, pctM = movV > 0 ? movU / movV * 100 : null;
+  const nivelD = pctD!=null ? niv(pctD) : null, nivelM = pctM!=null ? niv(pctM) : null;
+  const nivel = [nivelD, nivelM].filter(Boolean).reduce((a,n)=>PEOR[n] > PEOR[a] ? n : a, "ok");
   const rp = repartoOrdenes(p);
-  const horas = ab.reduce((a,o)=>a+((rp && rp.porOrden[o.id]) || []).reduce((s,d)=>s+(Number(d.horas)||0), 0), 0);
-  const pct = horas / presH * 100;
-  return { pres, horas, pct, disponible: presH - horas, abiertas: ab.length, ordenes:true,
-    nivel: pct > 100 ? "bad" : pct >= PRES_ALERTA_PCT ? "warn" : "ok" };
+  const horasDesp = ab.reduce((a,o)=>a+((rp && rp.porOrden[o.id]) || []).filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO).reduce((s,d)=>s+(Number(d.horas)||0), 0), 0);
+  return { pres, horas:diasE, pct: pctD!=null ? pctD : pctM, pctD, pctM, nivelD, nivelM, diasV, diasE, movV, movU, horasDesp,
+    disponible: diasV - diasE, abiertas: ab.length, ordenes:true, unidad:"d", nivel };
 }
 function consumoGeneral(p){
   const pres = presupuestoHoras(p);
@@ -2668,6 +2764,11 @@ function consumoBadge(p){
   const c = consumoDe(p);
   if(!c) return `<span class="hint">Sin presupuesto</span>`;
   if(c.sinAbiertas) return `<span class="hint">Sin órdenes abiertas</span>`;
+  if(c.unidad==="d"){
+    if(c.cargando) return `<span class="hint">Calculando…</span>`;
+    if(c.error) return `<span class="hint">Sin datos</span>`;
+    return `<span class="badge ${NIVEL_BADGE[c.nivel]}">${Math.round(c.pct)} %</span> <span class="hint">${c.diasV ? `${fmtN(c.diasE)} / ${fmtN(c.diasV)} días` : ""}${c.movV ? `${c.diasV ? " · " : ""}${c.movU}/${fmtN(c.movV)} mov.` : ""}</span>`;
+  }
   if(c.cargando) return `<span class="hint">Calculando…</span>`;
   if(c.error) return `<span class="hint">Sin datos</span>`;
   return `<span class="badge ${NIVEL_BADGE[c.nivel]}">${Math.round(c.pct)} %</span> <span class="hint">${fmtN(c.horas)} / ${fmtN(c.pres.horas)} h</span>`;
@@ -2689,16 +2790,20 @@ function consumoBarra(p){
 // acumulada del contrato (informativa) y las horas que no caen en ninguna orden.
 function consumoBarrasContrato(p){
   const c = consumoDe(p), g = consumoGeneral(p);
-  if(c.cargando || c.error || !g || g.cargando || g.error) return "";
+  if(c.cargando || c.error) return "";
+  const gOk = g && !g.cargando && !g.error;
+  const barra = (titulo, valor, total, pct, nivel)=>`<div class="pcons-top"><b>${titulo}: ${fmtN(valor)} de ${fmtN(total)} (${Math.round(pct)} %)</b><span class="badge ${NIVEL_BADGE[nivel]}">${NIVEL_TXT[nivel]}</span></div>
+      <div class="pbar"><div class="pbar-in ${nivel}" style="width:${Math.min(100, pct)}%"></div></div>`;
   const b1 = c.sinAbiertas
     ? `<div class="pcons"><div class="pcons-top"><b>Órdenes abiertas: ninguna</b></div><div class="hint">El contador vuelve a empezar con la próxima orden (Solicitada, Programada o En ejecución).</div></div>`
     : `<div class="pcons">
-      <div class="pcons-top"><b>Órdenes abiertas (${c.abiertas}): ${fmtN(c.horas)} de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %)</b><span class="badge ${NIVEL_BADGE[c.nivel]}">${NIVEL_TXT[c.nivel]}</span></div>
-      <div class="pbar"><div class="pbar-in ${c.nivel}" style="width:${Math.min(100, c.pct)}%"></div></div>
-      <div class="hint">${c.disponible >= 0 ? `Quedan ${fmtN(c.disponible)} h (${fmtN(c.disponible/MAX_HORAS)} días)` : `Se pasó por ${fmtN(-c.disponible)} h (${fmtN(-c.disponible/MAX_HORAS)} días)`} · Horas de los ingenieros de cada orden entre la salida y el regreso (más ${DIAS_INFORME_ORDEN} días para informes) frente a sus días vendidos. Al cerrar una orden o pasarla a pendiente de pago, sus horas salen de este contador. Es el que genera las alertas.</div>
+      <div class="hint" style="margin-bottom:4px"><b>Órdenes abiertas (${c.abiertas})</b> — se reinicia al cerrar cada orden o pasarla a pendiente de pago. Es el que genera las alertas.</div>
+      ${c.diasV ? barra("Días de campo ejecutados", c.diasE, c.diasV, c.pctD, c.nivelD) : ""}
+      ${c.movV ? barra("Movilizaciones usadas", c.movU, c.movV, c.pctM, c.nivelM) : ""}
+      <div class="hint">Días: fechas con "${ACTIVIDAD_CAMPO}" de los ingenieros de cada viaje. Movilizaciones: viajes con regreso.${c.horasDesp ? ` ${fmtN(c.horasDesp)} h de desplazamiento en estas órdenes (van a la movilización, no cuentan como días).` : ""}</div>
     </div>`;
   const rp = repartoOrdenes(p), fuera = rp ? rp.sinOrden.reduce((a,d)=>a+(Number(d.horas)||0), 0) : 0;
-  const b2 = `<div class="pcons">
+  const b2 = !gOk ? (fuera > 0 ? `<div class="pcons"><div class="hint"><b>${fmtN(fuera)} h registradas fuera de las órdenes</b> (preparación, coordinación, días fuera de los viajes).</div></div>` : "") : `<div class="pcons">
       <div class="pcons-top"><b>General del contrato: ${fmtN(g.horas)} de ${fmtN(g.pres.horas)} h (${Math.round(g.pct)} %)</b><span class="hint">Acumulado, sin alertas</span></div>
       <div class="pbar"><div class="pbar-in neutro" style="width:${Math.min(100, g.pct)}%"></div></div>
       <div class="hint">Todas las horas registradas en el contrato frente a los días de todas sus órdenes no canceladas${g.pres.cambios ? ` (${fmtN(g.pres.base)} h) + ${fmtN(g.pres.cambios)} h de cambios de alcance cobrados` : ""}.</div>
@@ -2712,7 +2817,7 @@ let consumoPromise = null;
 function loadConsumoProyectos(force){
   if(!db || !puede("proyectos.horas")) return Promise.resolve();
   if(consumoPromise) return consumoPromise;
-  const lista = projectsList.filter(p=>conLineaBase(p) && (presupuestoHoras(p) || tieneVenta(p)) && (force || !projHoras[p.id] || projHoras[p.id].error));
+  const lista = projectsList.filter(p=>conLineaBase(p) && (presupuestoHoras(p) || tieneVenta(p) || esContratoOrdenes(p)) && (force || !projHoras[p.id] || projHoras[p.id].error));
   if(!lista.length) return Promise.resolve();
   consumoPromise = Promise.all(lista.map(p=>loadProjHoras(p, true))).then(()=>{
     consumoPromise = null;
@@ -2733,7 +2838,7 @@ function utilizacionMes(r){
 }
 // Proyectos con presupuesto, ordenados del más consumido al menos consumido.
 function proyectosConConsumo(){
-  return projectsList.filter(p=>conLineaBase(p) && presupuestoHoras(p)).map(p=>({ p, c:consumoDe(p) }))
+  return projectsList.filter(p=>conLineaBase(p) && (presupuestoHoras(p) || esContratoOrdenes(p))).map(p=>({ p, c:consumoDe(p) }))
     .sort((a,b)=> ((b.c&&b.c.pct)||0) - ((a.c&&a.c.pct)||0));
 }
 
@@ -2757,7 +2862,7 @@ function renderInformes(){
       <td data-label="Total">${fmtN(f.total)} h</td>
       <td data-label="Utilización"><b>${pct(f.pct)}</b></td></tr>`).join("");
   const lista = proyectosConConsumo();
-  const sinPres = projectsList.filter(p=>proyActivo(p) && !presupuestoHoras(p));
+  const sinPres = projectsList.filter(p=>proyActivo(p) && !presupuestoHoras(p) && !esContratoOrdenes(p));
   const consRows = lista.map(({p,c})=>`<tr class="prow" data-act="inf-proj" data-id="${escH(p.id)}">
       <td data-label="Proyecto"><b>${escH(p.codigo)}</b> ${escH(p.nombre||"")}</td>
       <td data-label="Estado"><span class="badge ${ESTADO_PROY_BADGE[estadoProy(p)]||"b-curso"}">${escH(estadoProy(p))}</span></td>
@@ -3013,29 +3118,30 @@ function sumarDias(fecha, n){ const d = new Date(fecha+"T12:00:00"); d.setDate(d
 function repartoOrdenes(p){
   const h = projHoras[p.id];
   if(!h || h.loading || h.error) return null;
-  const ords = ordenesVigentes(p).filter(o=>o.fechaSalida).sort((a,b)=>a.fechaSalida.localeCompare(b.fechaSalida));
+  const tramos = [];
+  ordenesVigentes(p).forEach(o=>viajesConSalida(o).forEach(v=>tramos.push({ o, v })));
+  tramos.sort((a,b)=>a.v.salida.localeCompare(b.v.salida));
   const porOrden = {}, sinOrden = [];
-  ords.forEach(o=>porOrden[o.id] = []);
-  const deIng = (o, d)=> !(o.ingenieros||[]).length || o.ingenieros.includes(d.engineer);
+  ordenesVigentes(p).forEach(o=>porOrden[o.id] = []);
+  const deIng = (v, d)=> !(v.ingenieros||[]).length || v.ingenieros.includes(d.engineer);
   (h.regs||[]).forEach(d=>{
     if(AUSENCIA_TYPES.includes(d.tipoHora||"Normal") || !(Number(d.horas) > 0) || !d.fecha){ return; }
-    let o = ords.find(o=>deIng(o,d) && d.fecha >= o.fechaSalida && d.fecha <= (o.fechaRegreso || SIN_REGRESO));
-    if(!o) o = ords.filter(o=>o.fechaRegreso && deIng(o,d) && d.fecha > o.fechaRegreso && d.fecha <= sumarDias(o.fechaRegreso, DIAS_INFORME_ORDEN))
-      .sort((a,b)=>b.fechaRegreso.localeCompare(a.fechaRegreso))[0];
-    if(o) porOrden[o.id].push(d); else sinOrden.push(d);
+    let t = tramos.find(t=>enViaje(t.v, d));
+    if(!t) t = tramos.filter(t=>t.v.regreso && deIng(t.v,d) && d.fecha > t.v.regreso && d.fecha <= sumarDias(t.v.regreso, DIAS_INFORME_ORDEN))
+      .sort((a,b)=>b.v.regreso.localeCompare(a.v.regreso))[0];
+    if(t) porOrden[t.o.id].push(d); else sinOrden.push(d);
   });
   return { porOrden, sinOrden };
 }
 // Bono de campo de los días de una orden (mismo cálculo que el del contrato, limitado a sus ingenieros y fechas).
 function bonoDeOrden(p, o){
   const cfg = costosParams(), cod = String(p.codigo||"").trim();
-  if(!(cfg.valorBono > 0) || !(compLoaded.comp && compLoaded.campo) || !o.fechaSalida) return 0;
-  const hasta = o.fechaRegreso || SIN_REGRESO;
+  const vs = viajesConSalida(o);
+  if(!(cfg.valorBono > 0) || !(compLoaded.comp && compLoaded.campo) || !vs.length) return 0;
   let t = 0;
   Object.values(computeCompBonos()).forEach(r=>{
-    if((o.ingenieros||[]).length && !o.ingenieros.includes(r.name)) return;
     r.dias.forEach(x=>{
-      if(x.fecha < o.fechaSalida || x.fecha > hasta) return;
+      if(!vs.some(v=>enViaje(v, { engineer:r.name, fecha:x.fecha }))) return;
       const cods = [...new Set([...x.proyectos].map(codigoProyecto))];
       if(cods.includes(cod)) t += cfg.valorBono / cods.length;
     });
@@ -3047,20 +3153,28 @@ function rentabOrdenes(p){
   if(!modoOrdenes(p)) return null;
   const f = finDe(p) || {};
   const rep = repartoOrdenes(p), conCostos = hayCostos();
-  const filas = ordenesVigentes(p).slice().sort((a,b)=>(b.fechaSalida||b.fecha||"").localeCompare(a.fechaSalida||a.fecha||"")).map(o=>{
+  const filas = ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>{
     const v0 = valorOrdenOriginal(p,o), valor = v0==null ? null : aPesos(f, v0);
     const regs = rep ? (rep.porOrden[o.id] || []) : null;
-    const mo = regs ? costoRegistros(regs) : null;
-    const gas = gastos.filter(g=>g.proyId===p.id && g.ordenId===o.id).reduce((a,g)=>a+(Number(g.valor)||0), 0);
+    // Movilización: horas de "Desplazamiento a/desde campo" + gastos de transporte de la orden. Días de campo: el resto.
+    const desp = regs ? regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO) : null;
+    const moMov = regs ? costoRegistros(desp).manoObra : null;
+    const moCampo = regs ? costoRegistros(regs.filter(d=>d.actividad!==ACTIVIDAD_DESPLAZAMIENTO)).manoObra : null;
+    const mo = regs ? { manoObra: moCampo + moMov } : null;
+    const gOrden = gastos.filter(g=>g.proyId===p.id && g.ordenId===o.id);
+    const gasTransp = gOrden.filter(g=>g.categoria==="Transporte").reduce((a,g)=>a+(Number(g.valor)||0), 0);
+    const gas = gOrden.reduce((a,g)=>a+(Number(g.valor)||0), 0);
     const bono = bonoDeOrden(p, o);
     const costo = mo ? mo.manoObra + bono + gas : null;
+    const costoMov = mo ? moMov + gasTransp : null, costoCampo = costo!=null ? costo - costoMov : null;
+    const horasMov = desp ? desp.reduce((a,d)=>a+(Number(d.horas)||0), 0) : null;
     const horas = regs ? regs.reduce((a,d)=>a+(Number(d.horas)||0), 0) : null;
     const conVenta = ORDEN_CON_VENTA.includes(o.estado);
     // Sin fecha de salida la orden aún no tiene costo propio: no se muestra margen (saldría 100 %).
-    const margen = valor!=null && costo!=null && o.fechaSalida ? valor - costo : null;
+    const margen = valor!=null && costo!=null && viajesConSalida(o).length ? valor - costo : null;
     const margenPct = margen!=null && valor > 0 ? margen / valor * 100 : null;
-    return { o, valor, sinTrm: v0!=null && valor==null, costo, mo, bono, gastos:gas, horas, conVenta, margen, margenPct,
-      nivel: margenPct!=null && conCostos ? nivelMargen(margenPct) : null, sinFechas: !o.fechaSalida };
+    return { o, valor, sinTrm: v0!=null && valor==null, costo, mo, bono, gastos:gas, horas, conVenta, margen, margenPct, costoMov, costoCampo, horasMov, gasTransp,
+      nivel: margenPct!=null && conCostos ? nivelMargen(margenPct) : null, sinFechas: !viajesConSalida(o).length };
   });
   const sinTrm = filas.some(x=>x.sinTrm);
   const comprometido = filas.reduce((a,x)=>a+(x.valor||0), 0);
@@ -3206,9 +3320,9 @@ function renderRentabOrdenes(p, x){
     return `<tr>
       <td data-label="Orden"><b>${escH(o.numero||"—")}</b><div class="hint">${escH(o.descripcion||"")}</div></td>
       <td data-label="Estado">${escH(o.estado||"—")}</td>
-      <td data-label="Días">${vend ? fmtN(vend)+" vendidos" : "—"}${ej!=null ? `<div class="hint"${ej > vend && vend ? ' style="color:var(--bad)"' : ""}>${ej} ejecutados</div>` : ""}</td>
+      <td data-label="Días">${vend ? fmtN(vend)+" vendidos" : "—"}${ej!=null ? `<div class="hint"${ej > vend && vend ? ' style="color:var(--bad)"' : ""}>${ej} ejecutados</div>` : ""}${Number(o.movilizaciones) > 0 || movUsadas(o) ? `<div class="hint"${Number(o.movilizaciones) > 0 && movUsadas(o) > Number(o.movilizaciones) ? ' style="color:var(--bad)"' : ""}>${movUsadas(o)} de ${fmtN(Number(o.movilizaciones)||0)} movilizaciones</div>` : ""}</td>
       <td data-label="Valor">${r.valor!=null ? fmtCOP(r.valor) : `<span class="hint">Sin valor</span>`}</td>
-      <td data-label="Costo">${r.sinFechas ? `<span class="hint">Sin fecha de salida</span>` : r.costo==null ? "…" : `${fmtCOP(r.costo)}<div class="hint">${fmtN(r.horas)} h${r.bono ? " · bono "+fmtCOP(r.bono) : ""}${r.gastos ? " · gastos "+fmtCOP(r.gastos) : ""}</div>`}</td>
+      <td data-label="Costo">${r.sinFechas ? `<span class="hint">Sin viajes con fecha de salida</span>` : r.costo==null ? "…" : `${fmtCOP(r.costo)}<div class="hint">Días de campo ${fmtCOP(r.costoCampo)} · movilización ${fmtCOP(r.costoMov)}</div><div class="hint">${fmtN(r.horas)} h${r.horasMov ? ` (${fmtN(r.horasMov)} h de desplazamiento)` : ""}${r.bono ? " · bono "+fmtCOP(r.bono) : ""}${r.gastos ? " · gastos "+fmtCOP(r.gastos) : ""}</div>`}</td>
       <td data-label="Margen">${r.margenPct==null || !conCostos ? `<span class="hint">—</span>` : `<span class="badge ${NIVEL_BADGE[r.nivel]}">${fmtPct(r.margenPct)}</span><div class="hint">${fmtCOP(r.margen)}</div>`}</td></tr>`;
   }).join("");
   const so = ro.sinOrden;
@@ -3217,7 +3331,7 @@ function renderRentabOrdenes(p, x){
         ${x && x.nivel && !x.sinCostos && !x.sinVenta ? `<span class="badge ${NIVEL_BADGE[x.nivel]}">${NIVEL_MARGEN_TXT[x.nivel]}</span>` : ""}</div>
       ${so && so.total > 0 ? `<div class="hint">Costo que no cae en ninguna orden (coordinación, preparación, días fuera de los viajes): <b>${fmtCOP(so.total)}</b> · ${fmtN(so.horas)} h${so.gastos ? ` · gastos ${fmtCOP(so.gastos)}` : ""}. Cuenta en el margen del contrato, no en el de las órdenes.</div>` : ""}
       ${!conCostos ? `<div class="hint" style="color:var(--bad)">Registra los salarios en ☰ → Costos: sin ellos el costo solo incluye gastos y bono, y el margen sale inflado.</div>` : ""}
-      <div class="hint">Costo de cada orden: horas de sus ingenieros en este código entre la salida y el regreso, más ${DIAS_INFORME_ORDEN} días después para informes; el bono de campo de esos días y los gastos asignados a la orden. Venta del contrato: órdenes en ejecución, ejecutadas o cerradas.</div>
+      <div class="hint">Costo de cada orden: horas de los ingenieros de cada viaje en este código entre la salida y el regreso, más ${DIAS_INFORME_ORDEN} días después para informes; el bono de campo de esos días y los gastos asignados a la orden. <b>Movilización</b> = horas de "${ACTIVIDAD_DESPLAZAMIENTO}" + gastos de transporte de la orden; <b>días de campo</b> = el resto. Venta del contrato: órdenes en ejecución, ejecutadas o cerradas.</div>
     </div>` + cbTable(["Orden","Estado","Días","Valor","Costo","Margen"], filas);
 }
 // Formulario de contabilidad: valor de cada orden del contrato (misma moneda del contrato).
@@ -3392,18 +3506,22 @@ async function saveOrden(projId){
   const p = projectsList.find(x=>x.id===projId); if(!p) return;
   const v = id=>{ const el=document.getElementById(id); return el ? el.value.trim() : ""; };
   const o = { numero:v("of_numero"), fecha:v("of_fecha"), dias: v("of_dias")==="" ? null : Number(v("of_dias")), fechaProgramada:v("of_programada"),
-    descripcion:v("of_descripcion"), estado:v("of_estado") || "Solicitada", nota:v("of_nota"),
-    ingenieros:[...document.querySelectorAll(".of_ing")].filter(x=>x.checked).map(x=>x.value), fechaSalida:v("of_salida"), fechaRegreso:v("of_regreso") };
+    movilizaciones: v("of_mov")==="" ? null : Number(v("of_mov")),
+    descripcion:v("of_descripcion"), estado:v("of_estado") || "Solicitada", nota:v("of_nota") };
   if(!o.numero && !o.descripcion){ showMsg("Escribe al menos el número de la OC/OS o una descripción.", "bad"); return; }
-  if(o.fechaSalida && o.fechaRegreso && o.fechaRegreso < o.fechaSalida){ showMsg("El regreso no puede ser antes de la salida.", "bad"); return; }
-  if(o.fechaRegreso && !o.fechaSalida){ showMsg("Escribe la fecha de salida a campo antes del regreso.", "bad"); return; }
+  if(o.movilizaciones!=null && (isNaN(o.movilizaciones) || o.movilizaciones < 0 || !Number.isInteger(o.movilizaciones))){ showMsg("Las movilizaciones deben ser un número entero.", "bad"); return; }
   const ordenes = (p.ordenes||[]).slice();
   const editId = editingOrden && editingOrden.proj===projId ? editingOrden.id : null;
   if(editId){
     const i = ordenes.findIndex(x=>x.id===editId);
     if(i>=0) ordenes[i] = { ...ordenes[i], ...o };
   } else {
-    ordenes.push({ id: "o"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...o, createdAt:new Date().toISOString() });
+    const ing = [...document.querySelectorAll(".of_ing")].filter(x=>x.checked).map(x=>x.value), sal = v("of_salida"), reg = v("of_regreso");
+    if(reg && !sal){ showMsg("Escribe la fecha de salida a campo antes del regreso.", "bad"); return; }
+    if(sal && reg && reg < sal){ showMsg("El regreso no puede ser antes de la salida.", "bad"); return; }
+    if(sal && !ing.length){ showMsg("Marca el ingeniero del primer viaje.", "bad"); return; }
+    const viajes = sal ? [{ id:"v1", ingenieros:ing, salida:sal, regreso:reg }] : [];
+    ordenes.push({ id: "o"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...o, viajes, createdAt:new Date().toISOString() });
   }
   editingOrden = null;
   await saveOrdenes(projId, ordenes, editId ? "Orden actualizada." : "Orden agregada.");
@@ -4197,7 +4315,7 @@ function alertasArea(){
     .sort((a,b)=>a.fechaFin.localeCompare(b.fechaFin));
   const pendPago = projectsList.filter(p=>estadoProy(p)==="Ejecutado pendiente de pago" || (p.ordenes||[]).some(o=>o.estado==="Ejecutada pendiente de pago"));
   const ordAbiertas = projectsList.reduce((a,p)=>a+ordenesAbiertas(p).length, 0);
-  const activosSinPres = projectsList.filter(p=>conLineaBase(p) && proyActivo(p) && !presupuestoHoras(p));
+  const activosSinPres = projectsList.filter(p=>conLineaBase(p) && proyActivo(p) && !presupuestoHoras(p) && !esContratoOrdenes(p));
   return { sobre, vencen, pendPago, ordAbiertas, activosSinPres };
 }
 
@@ -4288,11 +4406,11 @@ async function downloadWordReport(){
     body += wTable(["Categoría","Código / nombre","Horas del mes","Colaboradores","Consumo acumulado"], [1250,3050,1050,2800,1930],
       proyMes.map(p=>{
         const c = p.proyecto ? consumoDe(p.proyecto) : null;
-        const cons = !c ? "Sin presupuesto" : c.sinAbiertas ? "Sin órdenes abiertas" : (c.cargando || c.error) ? "—" : `${Math.round(c.pct)}% de ${fmtN(c.pres.horas)} h${c.ordenes ? " de órdenes abiertas" : ""} (${NIVEL_TXT[c.nivel].toLowerCase()})`;
+        const cons = !c ? "Sin presupuesto" : c.sinAbiertas ? "Sin órdenes abiertas" : (c.cargando || c.error) ? "—" : c.unidad==="d" ? `Órdenes abiertas: ${c.diasV ? `${fmtN(c.diasE)} de ${fmtN(c.diasV)} días` : ""}${c.movV ? `${c.diasV ? ", " : ""}${c.movU} de ${fmtN(c.movV)} movilizaciones` : ""} (${NIVEL_TXT[c.nivel].toLowerCase()})` : `${Math.round(c.pct)}% de ${fmtN(c.pres.horas)} h (${NIVEL_TXT[c.nivel].toLowerCase()})`;
         const quien = Object.entries(p.eng).sort((a,b)=>b[1].h-a[1].h).map(([n,v])=>`${n} ${fmtN(v.h)} h`).join(" · ");
         return [p.categoria, p.nombre, h1(p.total), quien, cons];
       }));
-    body += wp("Consumo acumulado: horas registradas desde el inicio del proyecto frente a su presupuesto (en contratos con órdenes, solo las órdenes abiertas frente a sus días vendidos).", {italics:true, color:"6B7280", size:16});
+    body += wp("Consumo acumulado: horas registradas desde el inicio del proyecto frente a su presupuesto (en contratos con órdenes, días de campo y movilizaciones de las órdenes abiertas frente a lo vendido).", {italics:true, color:"6B7280", size:16});
   } else {
     body += wp("No se registraron horas en proyectos, servicios ni capacitaciones con código en el periodo.", {italics:true, color:"6B7280"});
   }
