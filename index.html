@@ -503,10 +503,10 @@ const ACTIVIDAD_GRUPOS = [
     ["Desarrollo de plano", "Planos, diagramas, arquitecturas."],
     ["Pruebas y puesta en marcha", "Pruebas con el cliente, comisionamiento, ajustes de programa, casos con el fabricante (TAC)."],
     ["Preparación de equipos en taller", "Configuración y pruebas de equipos en oficina antes de enviarlos a campo."],
-    ["Servicio (en campo)", "Trabajo en el sitio del cliente."],
+    ["Servicio (en campo)", "Trabajo en el sitio del cliente, incluido el traslado diario hotel–campo."],
     ["Servicio remoto", "Conexión remota al sistema del cliente."],
     ["Soporte técnico / atención de fallas", "Fallas de equipos del cliente (pantalla HMI, controlador, red), atención de garantías."],
-    ["Desplazamiento a/desde campo", "Movilización y regreso de un servicio."],
+    ["Desplazamiento a/desde campo", "Viaje de ida o regreso entre la ciudad u oficina y el hotel o sitio (vuelo, bus, camioneta). El traslado diario hotel–campo va en Servicio (en campo)."],
     ["Elaboración de informe", "Reportes de servicio, informes técnicos y de mantenimiento."],
     ["Reunión de seguimiento", "Reuniones internas o con el cliente sobre el proyecto."],
     ["Planeación de proyecto", "Planes de trabajo, planes de calidad o HSE del proyecto."],
@@ -2217,7 +2217,8 @@ async function downloadInformeProyecto(projId, conDinero){
         if(x.pron) filas.push(["Pronóstico al cierre", `costo ${fmtCOP(x.pron.costo)} · margen ${fmtCOP(x.pron.margen)} (${fmtPct(x.pron.margenPct)})`]);
         if(cp && cp.gastos) filas.push(["Gastos incluidos en el costo", fmtCOP(cp.gastos)]);
         const dg = !esContrato(p) && esContratoOrdenes(p) ? desgloseServicio(p) : null;
-        if(dg) filas.push(["Costo de días de campo", fmtCOP(dg.campo)], ["Costo de movilización", `${fmtCOP(dg.mov)} (${fmtN(dg.horasMov)} h de desplazamiento + transporte ${fmtCOP(dg.transp)})`], ["Otros gastos", fmtCOP(dg.otros)]);
+        if(dg) filas.push(["Costo del día ingeniero (campo)", `${fmtCOP(dg.dia)} (horas y bono ${fmtCOP(dg.horasYBono)} + transporte interno, hospedaje, alimentación y viáticos ${fmtCOP(dg.gDia)})`],
+          ["Costo de movilización", `${fmtCOP(dg.mov)} (${fmtN(dg.horasMov)} h de desplazamiento + vuelos, buses y camioneta ${fmtCOP(dg.gMov)})`], ["Otros gastos", fmtCOP(dg.otros)]);
       }
       body += wTable(["Concepto","Valor"], [3600,6400], filas);
       if(!x.sinCostos && x.nivel!=="ok") body += wp(`Alerta: ${NIVEL_MARGEN_TXT[x.nivel].toLowerCase()} (${fmtPct(x.margenRef)} ${x.pron ? "pronosticado al cierre" : "a la fecha"}).`, {bold:true, color:"B91C1C"});
@@ -2993,7 +2994,13 @@ function renderInfRentab(){
 // Horas normales y extra compensadas con tiempo: a costo de la hora. Extra de domingo/festivo pagada en dinero:
 // costo de la hora + recargo. Bono de campo: valor por día en campo, repartido entre los proyectos de ese día.
 const COSTOS_DEFAULT = { factor:1.4963, horasMes:182, recargoDominical:115, valorBono:0 };
-const CATEGORIAS_GASTO = ["Viáticos","Transporte","Hospedaje","Alimentación","Materiales y equipos","Subcontratos","Otros"];
+const CAT_MOVILIZACION = "Movilización (vuelos, buses, camioneta Process–hotel)";
+const CAT_TRANSPORTE_INTERNO = "Transporte interno (hotel–campo)";
+const CATEGORIAS_GASTO = ["Viáticos", CAT_MOVILIZACION, CAT_TRANSPORTE_INTERNO, "Hospedaje","Alimentación","Materiales y equipos","Subcontratos","Otros"];
+// Gastos que son movilización (se cobra aparte): la categoría nueva y la antigua "Transporte" (registros de antes del cambio).
+function esGastoMovilizacion(g){ return g.categoria===CAT_MOVILIZACION || g.categoria==="Transporte"; }
+// Gastos que hacen parte del día ingeniero en campo (junto con sus horas y el bono).
+const GASTOS_DIA_INGENIERO = [CAT_TRANSPORTE_INTERNO, "Hospedaje", "Alimentación", "Viáticos"];
 function fmtCOP(v){ return (Number(v)||0).toLocaleString("es-CO", { style:"currency", currency:"COP", maximumFractionDigits:0 }); }
 function costosParams(){ return { ...COSTOS_DEFAULT, ...(costosCfg||{}) }; }
 // Código de proyecto de un texto "código - nombre" (o el texto completo si no empieza por código).
@@ -3198,13 +3205,13 @@ function rentabOrdenes(p){
   const filas = ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>{
     const v0 = valorOrdenOriginal(p,o), valor = v0==null ? null : aPesos(f, v0);
     const regs = rep ? (rep.porOrden[o.id] || []) : null;
-    // Movilización: horas de "Desplazamiento a/desde campo" + gastos de transporte de la orden. Días de campo: el resto.
+    // Movilización: horas de "Desplazamiento a/desde campo" + gastos de movilización de la orden. Día ingeniero: el resto.
     const desp = regs ? regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO) : null;
     const moMov = regs ? costoRegistros(desp).manoObra : null;
     const moCampo = regs ? costoRegistros(regs.filter(d=>d.actividad!==ACTIVIDAD_DESPLAZAMIENTO)).manoObra : null;
     const mo = regs ? { manoObra: moCampo + moMov } : null;
     const gOrden = gastos.filter(g=>g.proyId===p.id && g.ordenId===o.id);
-    const gasTransp = gOrden.filter(g=>g.categoria==="Transporte").reduce((a,g)=>a+(Number(g.valor)||0), 0);
+    const gasTransp = gOrden.filter(esGastoMovilizacion).reduce((a,g)=>a+(Number(g.valor)||0), 0);
     const gas = gOrden.reduce((a,g)=>a+(Number(g.valor)||0), 0);
     const bono = bonoDeOrden(p, o);
     const costo = mo ? mo.manoObra + bono + gas : null;
@@ -3371,27 +3378,34 @@ function renderProjRentab(p){
   if(!contrato && esContratoOrdenes(p)) res += desgloseServicioHTML(p);
   return `<h4 class="cbh">Rentabilidad</h4>${res}${puede("costos.editar") ? form : ""}`;
 }
-// Servicio o proyecto controlado por OC con viajes: de qué se compone el costo (días de campo, movilización, otros gastos).
-// Movilización = horas de desplazamiento + gastos de transporte; días de campo = el resto de horas + bono; otros = demás gastos.
+// Servicio o proyecto controlado por OC con viajes: de qué se compone el costo.
+// Movilización (se cobra aparte) = horas de "Desplazamiento a/desde campo" + gastos de movilización (vuelos, buses,
+// camioneta Process–hotel). Día ingeniero = demás horas + bono de campo + transporte interno, hospedaje, alimentación y
+// viáticos. Otros gastos = materiales, subcontratos y otros.
 function desgloseServicio(p){
   const c = costoProyecto(p), h = projHoras[p.id];
   if(c.cargando || c.error || !h || !h.regs) return null;
   const desp = h.regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal") && (Number(d.horas)||0) > 0);
   const moMov = costoRegistros(desp).manoObra, horasMov = desp.reduce((a,d)=>a+(Number(d.horas)||0), 0);
-  const transp = gastosDe(p).filter(g=>g.categoria==="Transporte").reduce((a,g)=>a+(Number(g.valor)||0), 0);
-  const otros = c.gastos - transp;
-  return { total:c.total, mov: moMov + transp, moMov, horasMov, transp, campo: c.total - moMov - c.gastos, otros };
+  const suma = f => gastosDe(p).filter(f).reduce((a,g)=>a+(Number(g.valor)||0), 0);
+  const gMov = suma(esGastoMovilizacion), gDia = suma(g=>GASTOS_DIA_INGENIERO.includes(g.categoria));
+  const otros = c.gastos - gMov - gDia;
+  const horasYBono = c.total - c.gastos - moMov;
+  return { total:c.total, mov: moMov + gMov, moMov, horasMov, gMov, dia: horasYBono + gDia, horasYBono, gDia, otros };
 }
 function desgloseServicioHTML(p){
   const d = desgloseServicio(p);
   if(!d || !hayCostos()) return "";
   const pct = v => d.total > 0 ? ` <span class="hint">${fmtPct(v / d.total * 100)}</span>` : "";
   return `<div class="kpis">
-      <div class="kpi"><div class="kpi-l">Días de campo</div><div class="kpi-v">${fmtCOP(d.campo)}${pct(d.campo)}</div></div>
+      <div class="kpi"><div class="kpi-l">Día ingeniero (campo)</div><div class="kpi-v">${fmtCOP(d.dia)}${pct(d.dia)}</div></div>
       <div class="kpi"><div class="kpi-l">Movilización</div><div class="kpi-v">${fmtCOP(d.mov)}${pct(d.mov)}</div></div>
       <div class="kpi"><div class="kpi-l">Otros gastos</div><div class="kpi-v">${fmtCOP(d.otros)}${pct(d.otros)}</div></div>
     </div>
-    <div class="hint" style="margin-bottom:8px">Costo del servicio por concepto. Movilización: ${fmtN(d.horasMov)} h de "${ACTIVIDAD_DESPLAZAMIENTO}" (${fmtCOP(d.moMov)}) + gastos de transporte (${fmtCOP(d.transp)}). Días de campo: las demás horas y el bono de campo. Otros gastos: hospedaje, viáticos, materiales…</div>`;
+    <div class="hint" style="margin-bottom:8px">Costo del servicio por concepto.
+      <b>Movilización</b>: ${fmtN(d.horasMov)} h de "${ACTIVIDAD_DESPLAZAMIENTO}" (${fmtCOP(d.moMov)}) + gastos de movilización — vuelos, buses, camioneta Process–hotel (${fmtCOP(d.gMov)}).
+      <b>Día ingeniero</b>: demás horas y bono de campo (${fmtCOP(d.horasYBono)}) + transporte interno hotel–campo, hospedaje, alimentación y viáticos (${fmtCOP(d.gDia)}).
+      <b>Otros</b>: materiales, subcontratos y otros.</div>`;
 }
 // Rentabilidad de un contrato por órdenes: cupo, venta de las órdenes, margen del contrato y tabla por orden.
 function renderRentabOrdenes(p, x){
@@ -3412,7 +3426,7 @@ function renderRentabOrdenes(p, x){
       <td data-label="Estado">${escH(o.estado||"—")}</td>
       <td data-label="Días">${vend ? fmtN(vend)+" vendidos" : "—"}${ej!=null ? `<div class="hint"${ej > vend && vend ? ' style="color:var(--bad)"' : ""}>${ej} ejecutados</div>` : ""}${Number(o.movilizaciones) > 0 || movUsadas(o) ? `<div class="hint"${Number(o.movilizaciones) > 0 && movUsadas(o) > Number(o.movilizaciones) ? ' style="color:var(--bad)"' : ""}>${movUsadas(o)} de ${fmtN(Number(o.movilizaciones)||0)} movilizaciones</div>` : ""}</td>
       <td data-label="Valor">${r.valor!=null ? fmtCOP(r.valor) : `<span class="hint">Sin valor</span>`}</td>
-      <td data-label="Costo">${r.sinFechas ? `<span class="hint">Sin viajes con fecha de salida</span>` : r.costo==null ? "…" : `${fmtCOP(r.costo)}<div class="hint">Días de campo ${fmtCOP(r.costoCampo)} · movilización ${fmtCOP(r.costoMov)}</div><div class="hint">${fmtN(r.horas)} h${r.horasMov ? ` (${fmtN(r.horasMov)} h de desplazamiento)` : ""}${r.bono ? " · bono "+fmtCOP(r.bono) : ""}${r.gastos ? " · gastos "+fmtCOP(r.gastos) : ""}</div>`}</td>
+      <td data-label="Costo">${r.sinFechas ? `<span class="hint">Sin viajes con fecha de salida</span>` : r.costo==null ? "…" : `${fmtCOP(r.costo)}<div class="hint">Día ingeniero ${fmtCOP(r.costoCampo)} · movilización ${fmtCOP(r.costoMov)}</div><div class="hint">${fmtN(r.horas)} h${r.horasMov ? ` (${fmtN(r.horasMov)} h de desplazamiento)` : ""}${r.bono ? " · bono "+fmtCOP(r.bono) : ""}${r.gastos ? " · gastos "+fmtCOP(r.gastos) : ""}</div>`}</td>
       <td data-label="Margen">${r.margenPct==null || !conCostos ? `<span class="hint">—</span>` : `<span class="badge ${NIVEL_BADGE[r.nivel]}">${fmtPct(r.margenPct)}</span><div class="hint">${fmtCOP(r.margen)}</div>`}</td></tr>`;
   }).join("");
   const so = ro.sinOrden;
@@ -3421,7 +3435,7 @@ function renderRentabOrdenes(p, x){
         ${x && x.nivel && !x.sinCostos && !x.sinVenta ? `<span class="badge ${NIVEL_BADGE[x.nivel]}">${NIVEL_MARGEN_TXT[x.nivel]}</span>` : ""}</div>
       ${so && so.total > 0 ? `<div class="hint">Costo que no cae en ninguna orden (coordinación, preparación, días fuera de los viajes): <b>${fmtCOP(so.total)}</b> · ${fmtN(so.horas)} h${so.gastos ? ` · gastos ${fmtCOP(so.gastos)}` : ""}. Cuenta en el margen del contrato, no en el de las órdenes.</div>` : ""}
       ${!conCostos ? `<div class="hint" style="color:var(--bad)">Registra los salarios en ☰ → Costos: sin ellos el costo solo incluye gastos y bono, y el margen sale inflado.</div>` : ""}
-      <div class="hint">Costo de cada orden: horas de los ingenieros de cada viaje en este código entre la salida y el regreso, más ${DIAS_INFORME_ORDEN} días después para informes; el bono de campo de esos días y los gastos asignados a la orden. <b>Movilización</b> = horas de "${ACTIVIDAD_DESPLAZAMIENTO}" + gastos de transporte de la orden; <b>días de campo</b> = el resto. Venta del contrato: órdenes en ejecución, ejecutadas o cerradas.</div>
+      <div class="hint">Costo de cada orden: horas de los ingenieros de cada viaje en este código entre la salida y el regreso, más ${DIAS_INFORME_ORDEN} días después para informes; el bono de campo de esos días y los gastos asignados a la orden. <b>Movilización</b> = horas de "${ACTIVIDAD_DESPLAZAMIENTO}" + gastos de movilización de la orden (vuelos, buses, camioneta Process–hotel); <b>día ingeniero</b> = el resto. Venta del contrato: órdenes en ejecución, ejecutadas o cerradas.</div>
     </div>` + cbTable(["Orden","Estado","Días","Valor","Costo","Margen"], filas);
 }
 // Formulario de contabilidad: valor de cada orden del contrato (misma moneda del contrato).
