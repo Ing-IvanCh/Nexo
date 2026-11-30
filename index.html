@@ -1280,6 +1280,11 @@ function wireEvents(){
     const el = document.getElementById(id);
     if(el) el.required = isWork;
   });
+  const docSel = document.getElementById("pf_doctipo");
+  if(docSel) docSel.addEventListener("change", ()=>{
+    const c = docSel.value==="Contrato", w = document.getElementById("pf_doc_wrap"), hi = document.getElementById("pf_doc_hint");
+    if(w) w.style.display = c ? "" : "none"; if(hi) hi.style.display = c ? "none" : "";
+  });
   const actSel = document.getElementById("f_actividad");
   if(actSel) actSel.addEventListener("change", pistaActividad);
   const taskSel = document.getElementById("f_task");
@@ -1704,12 +1709,22 @@ function diasHasta(fecha){
   const [y,m,d] = fecha.split("-").map(Number), [ty,tm,td] = todayStr().split("-").map(Number);
   return Math.round((Date.UTC(y,m-1,d) - Date.UTC(ty,tm-1,td)) / 86400000);
 }
-// Texto del documento del proyecto (OC/OS/Contrato + número) sin repetir el tipo.
+// Contrato de varios años: es el único que guarda su número arriba en la ficha. Servicios y proyectos registran
+// sus OC/OS solo en "Órdenes de servicio y compra".
+function esContrato(p){ return p.docTipo==="Contrato" || estadoProy(p)==="Contrato vigente"; }
+// Texto del documento: en contratos, el número del contrato; en servicios y proyectos, los números de sus órdenes
+// (la más reciente y cuántas más hay). Si aún tiene el número antiguo arriba (antes de pasarlo a órdenes), ese.
 function docLabel(p){
   const doc = String(p.documento||"").trim(), t = p.docTipo||"";
-  if(!doc) return t || "—";
-  return t && !doc.toUpperCase().startsWith(t.toUpperCase()) ? `${t} ${doc}` : doc;
+  const antiguo = !doc ? "" : t && !doc.toUpperCase().startsWith(t.toUpperCase()) ? `${t} ${doc}` : doc;
+  if(esContrato(p)) return antiguo || t || "—";
+  const ords = (p.ordenes||[]).filter(o=>o.estado!=="Cancelada" && o.numero).sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
+  if(ords.length) return ords[0].numero + (ords.length > 1 ? ` +${ords.length-1}` : "");
+  return antiguo || "—";
 }
+// Órdenes que se cuentan como "abiertas" en la lista y en los avisos: las de contratos y las de servicios con días o
+// movilizaciones vendidos (las OC pasadas desde arriba, sin días, no hacen ruido).
+function ordenesAbiertasAviso(p){ return esContrato(p) || esContratoOrdenes(p) ? ordenesAbiertas(p) : []; }
 // Órdenes del contrato que todavía no se han ejecutado (Solicitada, Programada o En ejecución).
 function ordenesAbiertas(p){ return (p.ordenes||[]).filter(o=>ORDEN_ABIERTA.includes(o.estado)); }
 // Arma las opciones <option> de un desplegable marcando la seleccionada.
@@ -1720,7 +1735,7 @@ function selOpts(list, val){ return list.map(x=>`<option value="${escH(x)}" ${x=
 function renderProyectos(){
   const vencen = projectsList.filter(p=>estadoProy(p)==="Contrato vigente" && p.fechaFin && diasHasta(p.fechaFin)<=DIAS_AVISO_VENCIMIENTO)
     .sort((a,b)=>a.fechaFin.localeCompare(b.fechaFin));
-  const nOrdAb = projectsList.reduce((a,p)=>a+ordenesAbiertas(p).length, 0);
+  const nOrdAb = projectsList.filter(esContrato).reduce((a,p)=>a+ordenesAbiertas(p).length, 0);
   const pendPago = projectsList.filter(p=>estadoProy(p)==="Ejecutado pendiente de pago" || (p.ordenes||[]).some(o=>o.estado==="Ejecutada pendiente de pago"));
   const nActivos = projectsList.filter(proyActivo).length;
   const verHoras = puede("proyectos.horas");
@@ -1733,9 +1748,9 @@ function renderProyectos(){
   list.sort((a,b)=> String(b.codigo).localeCompare(String(a.codigo), "es", {numeric:true}));
   const q = projBusca.trim().toLowerCase();
   const rows = list.map(p=>{
-    const search = [p.codigo,p.cliente,p.nombre,p.documento,p.objeto].join(" ").toLowerCase();
+    const search = [p.codigo,p.cliente,p.nombre,p.documento,p.objeto,...(p.ordenes||[]).map(o=>o.numero)].join(" ").toLowerCase();
     const est = estadoProy(p);
-    const oa = ordenesAbiertas(p).length;
+    const oa = ordenesAbiertasAviso(p).length;
     const vence = est==="Contrato vigente" && p.fechaFin ? diasHasta(p.fechaFin) : null;
     return `<tr class="prow ${p.id===projSel?"psel":""}" data-act="proj-open" data-id="${escH(p.id)}" data-search="${escH(search)}" ${q && !search.includes(q) ? 'style="display:none"' : ""}>
       <td data-label="Código"><b>${escH(p.codigo)}</b>${p.duplicado?` <span class="badge b-bloq" title="Código repetido en la base anterior">dup</span>`:""}</td>
@@ -1810,10 +1825,12 @@ function renderProjDetalle(){
     <label>Objeto</label>
     <textarea id="pf_objeto" placeholder="Descripción completa del alcance">${escH(p.objeto||"")}</textarea>
     <div class="row2">
-      <div><label>Documento</label><select id="pf_doctipo"><option value="">—</option>${selOpts(DOC_TIPOS, p.docTipo)}</select></div>
-      <div><label>Número de OC / OS / contrato</label><input id="pf_documento" value="${escH(p.documento||"")}" placeholder="Ej: OC 110042502"></div>
+      <div><label>Documento</label><select id="pf_doctipo"><option value="" ${p.docTipo!=="Contrato"?"selected":""}>OC / OS (se registran en Órdenes)</option><option value="Contrato" ${p.docTipo==="Contrato"?"selected":""}>Contrato de varios años</option></select></div>
+      <div id="pf_doc_wrap" ${p.docTipo==="Contrato" ? "" : 'style="display:none"'}><label>Número del contrato</label><input id="pf_documento" value="${escH(p.docTipo==="Contrato" ? (p.documento||"") : "")}" placeholder="Ej: Contrato 5400012345"></div>
     </div>
-    <div class="row2">
+    <div class="hint" id="pf_doc_hint" ${p.docTipo==="Contrato" ? 'style="display:none"' : ""}>Las OC/OS del cliente se registran abajo en <b>Órdenes de servicio y compra</b> (con sus días, movilizaciones y viajes).${p.docTipo!=="Contrato" && String(p.documento||"").trim() ? ` OC anterior escrita aquí: <b>${escH(docLabel({ ...p, ordenes:[], docTipo:p.docTipo }))}</b> — se pasa a Órdenes automáticamente cuando el propietario entra.` : ""}</div>
+    ${!isNew && ordenesVigentes(p).some(o=>Number(o.dias) > 0) ? `<div class="hint" style="margin-top:6px">Presupuesto: sale de los días vendidos en sus órdenes.</div>` : ""}
+    <div class="row2" ${!isNew && ordenesVigentes(p).some(o=>Number(o.dias) > 0) ? 'style="display:none"' : ""}>
       <div><label>Presupuesto de la oferta</label><input type="number" id="pf_pres" min="0" step="any" value="${p.presupuestoValor!=null?p.presupuestoValor:""}" placeholder="Ej: 120"></div>
       <div><label>Unidad</label><select id="pf_pres_u"><option value="h" ${p.presupuestoUnidad!=="d"?"selected":""}>Horas</option><option value="d" ${p.presupuestoUnidad==="d"?"selected":""}>Días (× ${MAX_HORAS} h)</option></select></div>
     </div>
@@ -2401,6 +2418,27 @@ function renderInfBaseCotizar(){
 // El campo "Notas y seguimiento" de la ficha se reemplazó por la bitácora. Una sola vez, al entrar el propietario,
 // lo que cada proyecto tenía escrito ahí se copia a su bitácora como una nota marcada. El texto original no se borra.
 let gestionCargada = false, notasMigradas = false;
+// Una vez, al entrar el propietario: el número de OC/OS que servicios y proyectos tenían arriba en la ficha pasa a
+// ser una orden (sin días ni movilizaciones, así no cambia alertas) y se quita de arriba. Se guarda copia en docAnterior.
+const ESTADO_ORDEN_DE_PROY = { "Por ejecutar":"Programada", "Ejecutado pendiente de pago":"Ejecutada pendiente de pago", "Cerrado":"Cerrada" };
+let docsMigrados = false;
+async function migrarDocumentosAOrdenes(){
+  if(docsMigrados || !projectsList.length || authEmail !== PROPIETARIO) return;
+  docsMigrados = true;
+  for(const p of projectsList){
+    const doc = String(p.documento||"").trim();
+    if(!doc || esContrato(p)) continue;
+    const numero = docLabel({ ...p, ordenes:[] });
+    const ordenes = (p.ordenes||[]).slice();
+    if(!ordenes.some(o=>String(o.numero||"").trim().toUpperCase()===numero.toUpperCase() || String(o.numero||"").trim().toUpperCase()===doc.toUpperCase()))
+      ordenes.push({ id:"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), numero, fecha: p.fechaInicio || String(p.createdAt||"").slice(0,10) || todayStr(),
+        dias:null, movilizaciones:null, fechaProgramada:"", descripcion:"", nota:"Pasada desde los datos del proyecto", estado: ESTADO_ORDEN_DE_PROY[estadoProy(p)] || "En ejecución",
+        viajes:[], createdAt:new Date().toISOString() });
+    try{
+      await db.doc("config_projects/"+p.id).update({ ordenes, docTipo:"", documento:"", docAnterior:{ docTipo:p.docTipo||"", documento:p.documento }, updatedAt:new Date().toISOString() });
+    }catch(err){ console.error("Documento de " + p.codigo, err); }
+  }
+}
 async function migrarNotasABitacora(){
   if(notasMigradas || !gestionCargada || !projectsList.length || authEmail !== PROPIETARIO) return;
   notasMigradas = true;
@@ -2515,7 +2553,7 @@ function renderOrdenes(p){
   const editando = !!(editingOrden && editingOrden.proj===p.id && editingOrden.id);
   const formOrden = `
     <div class="ordenform">
-      <div class="hint" style="margin-bottom:6px"><b>${editando ? "Editando orden "+escH(ed.numero||"") : "Nueva orden"}</b> — cada vez que el cliente solicita un servicio sobre este contrato (OC/OS, días solicitados y cuándo se ejecuta).</div>
+      <div class="hint" style="margin-bottom:6px"><b>${editando ? "Editando orden "+escH(ed.numero||"") : "Nueva orden"}</b> — cada OC/OS del cliente: días de campo y movilizaciones vendidos; los viajes se agregan en su fila.</div>
       <div class="row2">
         <div><label>Número OC / OS</label><input id="of_numero" value="${escH(ed.numero||"")}" placeholder="Ej: OS-1234"></div>
         <div><label>Fecha de la orden</label><input type="date" id="of_fecha" value="${ed.fecha||todayStr()}"></div>
@@ -3051,7 +3089,7 @@ function renderProjCosto(p){
         <div><label>Concepto</label><input id="gf_concepto" placeholder="Ej: Tiquetes Bogotá - Yopal"></div>
         <div><label>Valor (COP)</label><input type="number" id="gf_valor" min="0" step="1" placeholder="Ej: 850000"></div>
       </div>
-      ${ordenesVigentes(p).length ? `<label>Orden <span class="hint">(opcional: si el gasto es de una orden del contrato)</span></label>
+      ${ordenesVigentes(p).length && (esContrato(p) || esContratoOrdenes(p) || modoOrdenes(p)) ? `<label>Orden <span class="hint">(opcional: si el gasto es de una orden)</span></label>
       <select id="gf_orden"><option value="">Del contrato (ninguna orden)</option>${ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>`<option value="${escH(o.id)}">${escH((o.numero||"Sin número") + (o.descripcion ? " — "+o.descripcion : ""))}</option>`).join("")}</select>` : ""}
       <button class="primary" data-act="gasto-save" data-proj="${escH(p.id)}" style="margin-top:10px">Agregar gasto</button>
     </div>`;
@@ -3258,7 +3296,9 @@ function renderProjRentab(p){
   const f = finDe(p) || {};
   const x = rentabilidadDe(p);
   const mon = f.moneda || "COP";
-  const conOrdenes = ordenesVigentes(p).length > 0, enOrdenes = modoOrdenes(p);
+  // Contratos: cupo + valor de cada orden. Servicios/proyectos con días o movilizaciones en su OC: valor vendido, y
+  // opcionalmente el valor de la OC en la orden (así separa días de campo y movilización). Los demás: como siempre.
+  const contrato = esContrato(p), conOrdenes = ordenesVigentes(p).length > 0 && (contrato || esContratoOrdenes(p) || modoOrdenes(p)), enOrdenes = modoOrdenes(p);
   const form = `<div class="ordenform">
       <div class="hint" style="margin-bottom:6px"><b>Datos de la transferencia de oferta</b> — solo los ven los administradores.</div>
       <div class="row2">
@@ -3266,7 +3306,7 @@ function renderProjRentab(p){
         <div><label>TRM usada <span class="hint">(solo si es USD)</span></label><input type="number" id="rf_trm" min="0" step="any" value="${f.trm!=null?f.trm:""}" placeholder="Ej: 4100"></div>
       </div>
       <div class="row2">
-        <div><label>${conOrdenes ? "Cupo total del contrato" : "Valor vendido"}</label><input type="number" id="rf_venta" min="0" step="any" value="${f.valorVenta!=null?f.valorVenta:""}" placeholder="Ej: 85000000"></div>
+        <div><label>${conOrdenes && contrato ? "Cupo total del contrato" : "Valor vendido"}</label><input type="number" id="rf_venta" min="0" step="any" value="${f.valorVenta!=null?f.valorVenta:""}" placeholder="Ej: 85000000"></div>
         <div><label>Costo presupuestado <span class="hint">(opcional, si la oferta lo trae)</span></label><input type="number" id="rf_costo" min="0" step="any" value="${f.costoOferta!=null?f.costoOferta:""}" placeholder="Misma moneda"></div>
       </div>
       <div class="row2"${enOrdenes ? ' style="display:none"' : ""}>
@@ -3275,11 +3315,11 @@ function renderProjRentab(p){
       </div>
       ${enOrdenes ? `<div class="hint" style="margin-top:6px">En contratos por órdenes no se usan el % de avance ni el pronóstico: la rentabilidad sale de cada orden.</div>` : ""}
       <button class="primary" data-act="rent-save" data-proj="${escH(p.id)}" style="margin-top:10px">Guardar rentabilidad</button>
-    </div>${conOrdenes ? formValoresOrden(p) : ""}`;
+    </div>${conOrdenes ? formValoresOrden(p, contrato) : ""}`;
   let res = "";
   if(enOrdenes) res = renderRentabOrdenes(p, x);
   else if(!x) res = `<div class="hint" style="margin-bottom:8px">${conOrdenes
-      ? (puede("costos.editar") ? "Este contrato tiene órdenes: escribe abajo el valor de cada una para ver la rentabilidad por orden y del contrato." : "Este contrato aún no tiene el valor de sus órdenes registrado.")
+      && contrato ? (puede("costos.editar") ? "Este contrato tiene órdenes: escribe abajo el valor de cada una para ver la rentabilidad por orden y del contrato." : "Este contrato aún no tiene el valor de sus órdenes registrado.")
       : (puede("costos.editar") ? "Escribe el valor vendido para calcular el margen y el pronóstico al cierre." : "Este proyecto aún no tiene valor vendido registrado.")}</div>`;
   else if(x.sinTrm) res = `<div class="palert warn">El valor está en USD: escribe la TRM usada para convertirlo a pesos.</div>`;
   else if(x.cargando) res = `<div class="hint">Calculando…</div>`;
@@ -3335,7 +3375,7 @@ function renderRentabOrdenes(p, x){
     </div>` + cbTable(["Orden","Estado","Días","Valor","Costo","Margen"], filas);
 }
 // Formulario de contabilidad: valor de cada orden del contrato (misma moneda del contrato).
-function formValoresOrden(p){
+function formValoresOrden(p, contrato){
   const f = finDe(p) || {};
   const filas = ordenesVigentes(p).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).map(o=>{
     const v = valorOrdenOriginal(p,o);
@@ -3343,7 +3383,7 @@ function formValoresOrden(p){
       <td data-label="Valor (${escH(f.moneda||"COP")})"><input type="number" class="ov_valor" data-orden="${escH(o.id)}" min="0" step="any" value="${v!=null ? v : ""}" placeholder="Valor de la OC/OS"></td></tr>`;
   }).join("");
   return `<div class="ordenform">
-      <div class="hint" style="margin-bottom:6px"><b>Valor de cada orden</b> — como llega en la OC/OS del cliente, en la moneda del contrato (${escH(f.moneda||"COP")}). Las órdenes nuevas las agrega un administrador en "Órdenes de servicio y compra".</div>
+      <div class="hint" style="margin-bottom:6px"><b>Valor de cada orden</b> — como llega en la OC/OS del cliente, en la moneda ${contrato ? "del contrato" : "de arriba"} (${escH(f.moneda||"COP")}).${contrato ? ` Las órdenes nuevas las agrega un administrador en "Órdenes de servicio y compra".` : ` Opcional: si escribes el valor de la OC aquí, la rentabilidad se calcula por la orden (separando días de campo y movilización) y el valor vendido de arriba deja de usarse.`}</div>
       ${cbTable(["Orden","Valor"], filas)}
       <button class="primary" data-act="orden-valores-save" data-proj="${escH(p.id)}" style="margin-top:10px">Guardar valores de las órdenes</button>
     </div>`;
@@ -3455,10 +3495,18 @@ function costosDelMes(r){
 }
 
 // Lee los campos del formulario del proyecto.
+// Documento de la ficha: solo los contratos escriben su número. En servicios y proyectos se conserva el número antiguo
+// (si aún lo tiene) hasta que pase a Órdenes; nunca se borra desde este formulario.
+function leerDocumento(v){
+  const actual = projectsList.find(x=>x.id===projSel) || {};
+  if(v("pf_doctipo")==="Contrato") return { docTipo:"Contrato", documento:v("pf_documento") };
+  const antiguo = String(actual.documento||"").trim();
+  return { docTipo: antiguo && actual.docTipo!=="Contrato" ? (actual.docTipo||"") : "", documento: antiguo && actual.docTipo!=="Contrato" ? actual.documento : "" };
+}
 function leerProjForm(){
   const v = id=>{ const el=document.getElementById(id); return el ? el.value.trim() : ""; };
   return { tipo:v("pf_tipo"), codigo:v("pf_codigo"), cliente:v("pf_cliente"), anio: v("pf_anio") ? Number(v("pf_anio")) : null,
-    nombre:v("pf_nombre"), objeto:v("pf_objeto"), docTipo:v("pf_doctipo"), documento:v("pf_documento"),
+    nombre:v("pf_nombre"), objeto:v("pf_objeto"), ...leerDocumento(v),
     estado:v("pf_estado"), fechaInicio:v("pf_inicio"), fechaFin:v("pf_fin"), clase:v("pf_clase"),
     presupuestoValor: v("pf_pres") ? Number(v("pf_pres")) : null, presupuestoUnidad: v("pf_pres_u") || "h",
     lider: v("pf_lider"), lineaBase: v("pf_lb"), equipo: [...document.querySelectorAll(".pf_eq")].filter(x=>x.checked).map(x=>x.value) };
@@ -4243,7 +4291,7 @@ function subscribeProjects(){
   if(!db) return;
   unsubProj = db.collection("config_projects").orderBy("codigo").onSnapshot(snap=>{
     projectsList = snap.docs.map(d=>({ id:d.id, ...d.data() }));
-    migrarNotasABitacora(); sincronizarResumenHoras();
+    migrarNotasABitacora(); migrarDocumentosAOrdenes(); sincronizarResumenHoras();
     if(view==="form" || view==="proyectos" || view==="informes" || view==="misproyectos") render();
     if(view==="proyectos" || view==="informes") loadConsumoProyectos();
   }, err=>showGlobalError("Proyectos", err));
@@ -4314,7 +4362,7 @@ function alertasArea(){
   const vencen = projectsList.filter(p=>estadoProy(p)==="Contrato vigente" && p.fechaFin && diasHasta(p.fechaFin)<=DIAS_AVISO_VENCIMIENTO)
     .sort((a,b)=>a.fechaFin.localeCompare(b.fechaFin));
   const pendPago = projectsList.filter(p=>estadoProy(p)==="Ejecutado pendiente de pago" || (p.ordenes||[]).some(o=>o.estado==="Ejecutada pendiente de pago"));
-  const ordAbiertas = projectsList.reduce((a,p)=>a+ordenesAbiertas(p).length, 0);
+  const ordAbiertas = projectsList.filter(esContrato).reduce((a,p)=>a+ordenesAbiertas(p).length, 0);
   const activosSinPres = projectsList.filter(p=>conLineaBase(p) && proyActivo(p) && !presupuestoHoras(p) && !esContratoOrdenes(p));
   return { sobre, vencen, pendPago, ordAbiertas, activosSinPres };
 }
