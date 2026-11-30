@@ -434,6 +434,8 @@ tr.prow.psel td{background:var(--accent)}
 .pbar-in.ok{background:var(--ok)}
 .pbar-in.warn{background:var(--warn)}
 .pbar-in.bad{background:var(--bad)}
+.pbar-in.neutro{background:var(--sub);opacity:.55}
+.oaviso{margin-top:4px;color:var(--warn);font-weight:600}
 @media(max-width:560px){.tabs{border-radius:var(--radius-lg)}}
 
 /* ---- Tabla responsiva: en pantallas angostas se convierte en tarjetas apiladas, sin deslizar ---- */
@@ -1847,7 +1849,9 @@ function renderSeccionesProyecto(p){
   let out = "";
   if(puede("proyectos.horas")){
     const h = projHoras[p.id], c = consumoDe(p);
-    const res = !h || h.loading ? "cargando…" : h.error ? "no se pudo cargar" : c && c.pct!=null ? `${fmtN(h.total)} h de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %)` : `${fmtN(h.total)} h`;
+    const res = !h || h.loading ? "cargando…" : h.error ? "no se pudo cargar"
+      : c && c.ordenes ? (c.sinAbiertas ? `${fmtN(h.total)} h · sin órdenes abiertas` : c.pct!=null ? `órdenes abiertas ${fmtN(c.horas)} h de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %) · total ${fmtN(h.total)} h` : `${fmtN(h.total)} h`)
+      : c && c.pct!=null ? `${fmtN(h.total)} h de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %)` : `${fmtN(h.total)} h`;
     out += cbFold("sec-horas-"+p.id, secTitulo("Horas registradas", res), renderProjHoras(p));
   }
   if(puede("gastos.ver")){
@@ -2139,8 +2143,13 @@ async function downloadInformeProyecto(projId, conDinero){
   }
 
   body += sec("Horas");
-  const c = consumoDe(p);
-  if(c && c.pct!=null) body += wp(`Se han registrado ${fmtN(c.horas)} h de un presupuesto de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %). ${c.disponible >= 0 ? `Quedan ${fmtN(c.disponible)} h disponibles.` : `El presupuesto se superó en ${fmtN(-c.disponible)} h.`}${c.pres.cambios ? ` El presupuesto incluye ${fmtN(c.pres.cambios)} h de cambios de alcance cobrados.` : ""}`);
+  const c = consumoGeneral(p);
+  if(esContratoOrdenes(p)){
+    const ca = consumoDe(p);
+    body += wp(ca.sinAbiertas ? "Órdenes abiertas: ninguna en este momento."
+      : ca.pct!=null ? `Órdenes abiertas (${ca.abiertas}): ${fmtN(ca.horas)} h de ${fmtN(ca.pres.horas)} h vendidas (${Math.round(ca.pct)} %).` : "Órdenes abiertas: sin datos.");
+  }
+  if(c && c.pct!=null) body += wp(`${esContratoOrdenes(p) ? "En total en el contrato se" : "Se"} han registrado ${fmtN(c.horas)} h de un presupuesto de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %). ${c.disponible >= 0 ? `Quedan ${fmtN(c.disponible)} h disponibles.` : `El presupuesto se superó en ${fmtN(-c.disponible)} h.`}${c.pres.cambios ? ` El presupuesto incluye ${fmtN(c.pres.cambios)} h de cambios de alcance cobrados.` : ""}`);
   else body += wp(`Se han registrado ${fmtN(h.total||0)} h. El proyecto no tiene presupuesto de horas.`);
   if((h.rows||[]).length) body += wTable(["Ingeniero","Horas","Horas extra","Desde","Hasta"], [3400,1500,1500,1800,1800],
     h.rows.map(r=>[r.engineer, fmtN(r.horas)+" h", r.extra ? fmtN(r.extra)+" h" : "—", r.desde||"—", r.hasta||"—"]).concat([["Total", fmtN(h.total)+" h", h.extra ? fmtN(h.extra)+" h" : "—", "", ""]]));
@@ -2447,7 +2456,7 @@ function conLineaBase(p){ return p.lineaBase==="si" ? true : p.lineaBase==="no" 
 function diasEjecutados(p, o){
   const h = projHoras[p.id];
   if(!h || !h.regs || !(o.ingenieros||[]).length || !o.fechaSalida) return null;
-  const hasta = o.fechaRegreso || todayStr();
+  const hasta = o.fechaRegreso || SIN_REGRESO;
   const dias = new Set();
   h.regs.forEach(d=>{
     if(d.actividad===ACTIVIDAD_CAMPO && (Number(d.horas)||0) > 0 && o.ingenieros.includes(d.engineer) && d.fecha >= o.fechaSalida && d.fecha <= hasta) dias.add(d.engineer+"|"+d.fecha);
@@ -2513,14 +2522,46 @@ function renderOrdenes(p){
   return cbFold("sec-ordenes-"+p.id, secTitulo("Órdenes de servicio y compra", resumen), inner);
 }
 // Celda "En campo" de una orden: quién fue, cuándo, y días ejecutados contra los vendidos.
+// Registros "Servicio (en campo)" de los ingenieros de la orden, en este código, que no caen en las fechas de ninguna
+// orden y están cerca de esta (15 días antes de la salida o después del regreso; sin salida, cerca de la fecha programada
+// o de la fecha de la orden). Sirve para detectar fechas de salida o regreso mal escritas.
+function ventanaOrden(o){
+  const base = o.fechaSalida || o.fechaProgramada || o.fecha;
+  if(!base) return null;
+  const fin = o.fechaSalida ? (o.fechaRegreso || todayStr()) : base;
+  return { ini: o.fechaSalida || base, fin, desde: sumarDias(base, -15), hasta: sumarDias(fin, o.fechaSalida ? 15 : 45) };
+}
+function registrosFueraDeOrden(p, o){
+  const h = projHoras[p.id];
+  if(!h || !h.regs || !(o.ingenieros||[]).length || o.estado==="Cancelada" || !ventanaOrden(o)) return [];
+  const vig = ordenesVigentes(p);
+  const enAlguna = d => vig.some(x=>x.fechaSalida && (!(x.ingenieros||[]).length || x.ingenieros.includes(d.engineer))
+    && d.fecha >= x.fechaSalida && d.fecha <= (x.fechaRegreso || SIN_REGRESO));
+  const dist = (x, f)=>{ const w = ventanaOrden(x); return !w || f < w.desde || f > w.hasta ? Infinity : f < w.ini ? (new Date(w.ini) - new Date(f)) : f > w.fin ? (new Date(f) - new Date(w.fin)) : 0; };
+  return h.regs.filter(d=>{
+    if(d.actividad!==ACTIVIDAD_CAMPO || !((Number(d.horas)||0) > 0) || !d.fecha || !o.ingenieros.includes(d.engineer) || enAlguna(d)) return false;
+    const mio = dist(o, d.fecha); if(mio===Infinity) return false;
+    // Si otra orden del mismo ingeniero está más cerca, el aviso va en esa.
+    const otra = vig.filter(x=>x.id!==o.id && (x.ingenieros||[]).includes(d.engineer)).map(x=>dist(x, d.fecha));
+    return otra.every(v=>v >= mio);
+  });
+}
+function avisoFueraDeOrden(p, o){
+  const regs = registrosFueraDeOrden(p, o);
+  if(!regs.length) return "";
+  const por = {};
+  regs.forEach(d=>{ const r = por[d.engineer] || (por[d.engineer] = { n:0, desde:d.fecha, hasta:d.fecha }); r.n++; if(d.fecha < r.desde) r.desde = d.fecha; if(d.fecha > r.hasta) r.hasta = d.fecha; });
+  return Object.entries(por).map(([n,r])=>`<div class="oaviso">⚠ ${escH(n)} tiene ${r.n} registro(s) en campo ${r.desde===r.hasta ? `del ${escH(r.desde)}` : `del ${escH(r.desde)} al ${escH(r.hasta)}`} que no caen en las fechas de la orden. Revisa la salida y el regreso.</div>`).join("");
+}
 function ordenCampoCelda(p, o){
   const ings = o.ingenieros||[];
-  if(!ings.length && !o.fechaSalida) return "—";
+  if(!ings.length && !o.fechaSalida) return "—";   // sin ingenieros no hay aviso de registros fuera (no se sabe de quién)
   const ej = diasEjecutados(p, o), vend = Number(o.dias)||0;
   const pasado = ej!=null && vend > 0 && ej > vend;
   return `${ings.length ? escH(ings.join(", ")) : `<span class="hint">Sin ingeniero</span>`}
     <div class="hint">${o.fechaSalida ? `${escH(o.fechaSalida)} → ${o.fechaRegreso ? escH(o.fechaRegreso) : "en campo"}` : "Sin fecha de salida"}</div>
-    ${ej!=null ? `<div><span class="badge ${pasado ? "b-bloq" : "b-comp"}">${ej} d ejecutados${vend ? ` de ${fmtN(vend)}` : ""}</span></div>` : ""}`;
+    ${ej!=null ? `<div><span class="badge ${pasado ? "b-bloq" : "b-comp"}">${ej} d ejecutados${vend ? ` de ${fmtN(vend)}` : ""}</span></div>` : ""}
+    ${avisoFueraDeOrden(p, o)}`;
 }
 
 // Tabla de horas registradas por cada ingeniero en el proyecto.
@@ -2591,7 +2632,26 @@ function presupuestoHoras(p){
 }
 function horasCambiosCobrados(p){ return gestion.filter(g=>g.proyId===p.id && g.clase==="cambio" && g.estado==="Cobrado").reduce((a,g)=>a+(Number(g.horas)||0), 0); }
 // Consumo de horas contra presupuesto: null si no tiene presupuesto; {cargando} mientras llegan las horas.
+// En contratos con órdenes (presupuesto = suma de órdenes) el consumo que alerta es el de las órdenes abiertas:
+// horas asignadas a órdenes Solicitada/Programada/En ejecución contra sus días vendidos. Al cerrar o pasar a pendiente
+// de pago una orden, sus horas salen de este contador. El acumulado de todo el contrato es consumoGeneral(p).
+function esContratoOrdenes(p){ const pr = presupuestoHoras(p); return !!(pr && pr.fuente==="órdenes"); }
 function consumoDe(p){
+  if(!esContratoOrdenes(p)) return consumoGeneral(p);
+  const ab = ordenesAbiertas(p);
+  const presH = ab.reduce((a,o)=>a+(Number(o.dias)||0)*MAX_HORAS, 0);
+  const pres = { horas:presH, base:presH, cambios:0, fuente:"órdenes abiertas" };
+  if(!(presH > 0)) return { pres, sinAbiertas:true, ordenes:true, nivel:null };
+  const h = projHoras[p.id];
+  if(!h || h.loading) return { pres, cargando:true, ordenes:true };
+  if(h.error) return { pres, error:h.error, ordenes:true };
+  const rp = repartoOrdenes(p);
+  const horas = ab.reduce((a,o)=>a+((rp && rp.porOrden[o.id]) || []).reduce((s,d)=>s+(Number(d.horas)||0), 0), 0);
+  const pct = horas / presH * 100;
+  return { pres, horas, pct, disponible: presH - horas, abiertas: ab.length, ordenes:true,
+    nivel: pct > 100 ? "bad" : pct >= PRES_ALERTA_PCT ? "warn" : "ok" };
+}
+function consumoGeneral(p){
   const pres = presupuestoHoras(p);
   if(!pres) return null;
   const h = projHoras[p.id];
@@ -2607,12 +2667,14 @@ const NIVEL_BADGE = { ok:"b-comp", warn:"b-pend", bad:"b-bloq" };
 function consumoBadge(p){
   const c = consumoDe(p);
   if(!c) return `<span class="hint">Sin presupuesto</span>`;
+  if(c.sinAbiertas) return `<span class="hint">Sin órdenes abiertas</span>`;
   if(c.cargando) return `<span class="hint">Calculando…</span>`;
   if(c.error) return `<span class="hint">Sin datos</span>`;
   return `<span class="badge ${NIVEL_BADGE[c.nivel]}">${Math.round(c.pct)} %</span> <span class="hint">${fmtN(c.horas)} / ${fmtN(c.pres.horas)} h</span>`;
 }
 // Barra de consumo para el detalle del proyecto.
 function consumoBarra(p){
+  if(esContratoOrdenes(p)) return consumoBarrasContrato(p);
   const c = consumoDe(p);
   if(!c) return `<div class="hint" style="margin-bottom:8px">Sin presupuesto de horas: escríbelo en el formulario para ver el consumo.</div>`;
   if(c.cargando || c.error) return "";
@@ -2622,6 +2684,27 @@ function consumoBarra(p){
       <div class="pbar"><div class="pbar-in ${c.nivel}" style="width:${ancho}%"></div></div>
       <div class="hint">${c.disponible >= 0 ? `Quedan ${fmtN(c.disponible)} h (${fmtN(c.disponible/MAX_HORAS)} días)` : `Se pasó por ${fmtN(-c.disponible)} h (${fmtN(-c.disponible/MAX_HORAS)} días)`} · Presupuesto ${c.pres.fuente==="órdenes" ? "= suma de las órdenes del contrato" : "de la oferta"}${c.pres.cambios ? ` (${fmtN(c.pres.base)} h) + ${fmtN(c.pres.cambios)} h de cambios de alcance cobrados` : ""}</div>
     </div>`;
+}
+// Contratos con órdenes: barra de las órdenes abiertas (la que alerta, se reinicia al cerrar cada orden), barra general
+// acumulada del contrato (informativa) y las horas que no caen en ninguna orden.
+function consumoBarrasContrato(p){
+  const c = consumoDe(p), g = consumoGeneral(p);
+  if(c.cargando || c.error || !g || g.cargando || g.error) return "";
+  const b1 = c.sinAbiertas
+    ? `<div class="pcons"><div class="pcons-top"><b>Órdenes abiertas: ninguna</b></div><div class="hint">El contador vuelve a empezar con la próxima orden (Solicitada, Programada o En ejecución).</div></div>`
+    : `<div class="pcons">
+      <div class="pcons-top"><b>Órdenes abiertas (${c.abiertas}): ${fmtN(c.horas)} de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)} %)</b><span class="badge ${NIVEL_BADGE[c.nivel]}">${NIVEL_TXT[c.nivel]}</span></div>
+      <div class="pbar"><div class="pbar-in ${c.nivel}" style="width:${Math.min(100, c.pct)}%"></div></div>
+      <div class="hint">${c.disponible >= 0 ? `Quedan ${fmtN(c.disponible)} h (${fmtN(c.disponible/MAX_HORAS)} días)` : `Se pasó por ${fmtN(-c.disponible)} h (${fmtN(-c.disponible/MAX_HORAS)} días)`} · Horas de los ingenieros de cada orden entre la salida y el regreso (más ${DIAS_INFORME_ORDEN} días para informes) frente a sus días vendidos. Al cerrar una orden o pasarla a pendiente de pago, sus horas salen de este contador. Es el que genera las alertas.</div>
+    </div>`;
+  const rp = repartoOrdenes(p), fuera = rp ? rp.sinOrden.reduce((a,d)=>a+(Number(d.horas)||0), 0) : 0;
+  const b2 = `<div class="pcons">
+      <div class="pcons-top"><b>General del contrato: ${fmtN(g.horas)} de ${fmtN(g.pres.horas)} h (${Math.round(g.pct)} %)</b><span class="hint">Acumulado, sin alertas</span></div>
+      <div class="pbar"><div class="pbar-in neutro" style="width:${Math.min(100, g.pct)}%"></div></div>
+      <div class="hint">Todas las horas registradas en el contrato frente a los días de todas sus órdenes no canceladas${g.pres.cambios ? ` (${fmtN(g.pres.base)} h) + ${fmtN(g.pres.cambios)} h de cambios de alcance cobrados` : ""}.</div>
+      ${fuera > 0 ? `<div class="hint"><b>${fmtN(fuera)} h registradas en el contrato fuera de órdenes</b> (preparación, coordinación, días fuera de los viajes o anteriores a registrar las órdenes).</div>` : ""}
+    </div>`;
+  return b1 + b2;
 }
 // Carga las horas acumuladas de los proyectos con presupuesto o valor vendido (las que falten, o todas si force).
 // Devuelve una promesa para que los informes puedan esperar a tener los datos.
@@ -2919,6 +3002,7 @@ function aPesos(f, v){
 // Costo de cada orden: horas de sus ingenieros en el código del contrato entre la salida y el regreso (más
 // DIAS_INFORME_ORDEN días después para informes), el bono de campo de esos días y los gastos asignados a la orden.
 const DIAS_INFORME_ORDEN = 5;
+const SIN_REGRESO = "9999-12-31";   // orden sin fecha de regreso: el ingeniero sigue en campo
 const ORDEN_CON_VENTA = ["En ejecución","Ejecutada pendiente de pago","Cerrada"];
 function valorOrdenOriginal(p, o){ const f = finDe(p), v = f && f.valoresOrden ? f.valoresOrden[o.id] : null; return v==null || v==="" || isNaN(Number(v)) ? null : Number(v); }
 function ordenesVigentes(p){ return (p.ordenes||[]).filter(o=>o.estado!=="Cancelada"); }
@@ -2930,12 +3014,12 @@ function repartoOrdenes(p){
   const h = projHoras[p.id];
   if(!h || h.loading || h.error) return null;
   const ords = ordenesVigentes(p).filter(o=>o.fechaSalida).sort((a,b)=>a.fechaSalida.localeCompare(b.fechaSalida));
-  const hoy = todayStr(), porOrden = {}, sinOrden = [];
+  const porOrden = {}, sinOrden = [];
   ords.forEach(o=>porOrden[o.id] = []);
   const deIng = (o, d)=> !(o.ingenieros||[]).length || o.ingenieros.includes(d.engineer);
   (h.regs||[]).forEach(d=>{
     if(AUSENCIA_TYPES.includes(d.tipoHora||"Normal") || !(Number(d.horas) > 0) || !d.fecha){ return; }
-    let o = ords.find(o=>deIng(o,d) && d.fecha >= o.fechaSalida && d.fecha <= (o.fechaRegreso || hoy));
+    let o = ords.find(o=>deIng(o,d) && d.fecha >= o.fechaSalida && d.fecha <= (o.fechaRegreso || SIN_REGRESO));
     if(!o) o = ords.filter(o=>o.fechaRegreso && deIng(o,d) && d.fecha > o.fechaRegreso && d.fecha <= sumarDias(o.fechaRegreso, DIAS_INFORME_ORDEN))
       .sort((a,b)=>b.fechaRegreso.localeCompare(a.fechaRegreso))[0];
     if(o) porOrden[o.id].push(d); else sinOrden.push(d);
@@ -2946,7 +3030,7 @@ function repartoOrdenes(p){
 function bonoDeOrden(p, o){
   const cfg = costosParams(), cod = String(p.codigo||"").trim();
   if(!(cfg.valorBono > 0) || !(compLoaded.comp && compLoaded.campo) || !o.fechaSalida) return 0;
-  const hasta = o.fechaRegreso || todayStr();
+  const hasta = o.fechaRegreso || SIN_REGRESO;
   let t = 0;
   Object.values(computeCompBonos()).forEach(r=>{
     if((o.ingenieros||[]).length && !o.ingenieros.includes(r.name)) return;
@@ -3312,6 +3396,7 @@ async function saveOrden(projId){
     ingenieros:[...document.querySelectorAll(".of_ing")].filter(x=>x.checked).map(x=>x.value), fechaSalida:v("of_salida"), fechaRegreso:v("of_regreso") };
   if(!o.numero && !o.descripcion){ showMsg("Escribe al menos el número de la OC/OS o una descripción.", "bad"); return; }
   if(o.fechaSalida && o.fechaRegreso && o.fechaRegreso < o.fechaSalida){ showMsg("El regreso no puede ser antes de la salida.", "bad"); return; }
+  if(o.fechaRegreso && !o.fechaSalida){ showMsg("Escribe la fecha de salida a campo antes del regreso.", "bad"); return; }
   const ordenes = (p.ordenes||[]).slice();
   const editId = editingOrden && editingOrden.proj===projId ? editingOrden.id : null;
   if(editId){
@@ -4106,7 +4191,7 @@ function buildReportData(){
 
 // Alertas del área para el informe: consumo de horas, contratos por vencer, pagos pendientes y órdenes abiertas.
 function alertasArea(){
-  const sobre = projectsList.filter(conLineaBase).map(p=>({ p, c:consumoDe(p) })).filter(x=>x.c && !x.c.cargando && !x.c.error && x.c.nivel!=="ok")
+  const sobre = projectsList.filter(conLineaBase).map(p=>({ p, c:consumoDe(p) })).filter(x=>x.c && !x.c.cargando && !x.c.error && x.c.nivel && x.c.nivel!=="ok")
     .sort((a,b)=>b.c.pct-a.c.pct);
   const vencen = projectsList.filter(p=>estadoProy(p)==="Contrato vigente" && p.fechaFin && diasHasta(p.fechaFin)<=DIAS_AVISO_VENCIMIENTO)
     .sort((a,b)=>a.fechaFin.localeCompare(b.fechaFin));
@@ -4203,11 +4288,11 @@ async function downloadWordReport(){
     body += wTable(["Categoría","Código / nombre","Horas del mes","Colaboradores","Consumo acumulado"], [1250,3050,1050,2800,1930],
       proyMes.map(p=>{
         const c = p.proyecto ? consumoDe(p.proyecto) : null;
-        const cons = !c ? "Sin presupuesto" : (c.cargando || c.error) ? "—" : `${Math.round(c.pct)}% de ${fmtN(c.pres.horas)} h (${NIVEL_TXT[c.nivel].toLowerCase()})`;
+        const cons = !c ? "Sin presupuesto" : c.sinAbiertas ? "Sin órdenes abiertas" : (c.cargando || c.error) ? "—" : `${Math.round(c.pct)}% de ${fmtN(c.pres.horas)} h${c.ordenes ? " de órdenes abiertas" : ""} (${NIVEL_TXT[c.nivel].toLowerCase()})`;
         const quien = Object.entries(p.eng).sort((a,b)=>b[1].h-a[1].h).map(([n,v])=>`${n} ${fmtN(v.h)} h`).join(" · ");
         return [p.categoria, p.nombre, h1(p.total), quien, cons];
       }));
-    body += wp("Consumo acumulado: horas registradas desde el inicio del proyecto frente a su presupuesto (en contratos vigentes, la suma de sus órdenes).", {italics:true, color:"6B7280", size:16});
+    body += wp("Consumo acumulado: horas registradas desde el inicio del proyecto frente a su presupuesto (en contratos con órdenes, solo las órdenes abiertas frente a sus días vendidos).", {italics:true, color:"6B7280", size:16});
   } else {
     body += wp("No se registraron horas en proyectos, servicios ni capacitaciones con código en el periodo.", {italics:true, color:"6B7280"});
   }
