@@ -2844,10 +2844,12 @@ function consumoBarrasContrato(p){
       <div class="hint">Días: fechas con "${ACTIVIDAD_CAMPO}" de los ingenieros de cada viaje. Movilizaciones: viajes con regreso.${c.horasDesp ? ` ${fmtN(c.horasDesp)} h de desplazamiento en estas órdenes (van a la movilización, no cuentan como días).` : ""}</div>
     </div>`;
   const rp = repartoOrdenes(p), fuera = rp ? rp.sinOrden.reduce((a,d)=>a+(Number(d.horas)||0), 0) : 0;
+  const hp = projHoras[p.id], hDesp = hp && hp.regs ? hp.regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal")).reduce((a,d)=>a+(Number(d.horas)||0), 0) : 0;
+  const gH = gOk ? g.horas - hDesp : 0, gPct = gOk && g.pres.horas > 0 ? gH / g.pres.horas * 100 : 0;
   const b2 = !gOk ? (fuera > 0 ? `<div class="pcons"><div class="hint"><b>${fmtN(fuera)} h registradas fuera de las órdenes</b> (preparación, coordinación, días fuera de los viajes).</div></div>` : "") : `<div class="pcons">
-      <div class="pcons-top"><b>General del contrato: ${fmtN(g.horas)} de ${fmtN(g.pres.horas)} h (${Math.round(g.pct)} %)</b><span class="hint">Acumulado, sin alertas</span></div>
-      <div class="pbar"><div class="pbar-in neutro" style="width:${Math.min(100, g.pct)}%"></div></div>
-      <div class="hint">Todas las horas registradas en el contrato frente a los días de todas sus órdenes no canceladas${g.pres.cambios ? ` (${fmtN(g.pres.base)} h) + ${fmtN(g.pres.cambios)} h de cambios de alcance cobrados` : ""}.</div>
+      <div class="pcons-top"><b>General: ${fmtN(gH)} de ${fmtN(g.pres.horas)} h de trabajo (${Math.round(gPct)} %)</b><span class="hint">Acumulado, sin alertas</span></div>
+      <div class="pbar"><div class="pbar-in neutro" style="width:${Math.min(100, gPct)}%"></div></div>
+      <div class="hint">Horas de trabajo registradas (sin desplazamiento) frente a los días vendidos de todas las órdenes no canceladas${hDesp ? `. Aparte: ${fmtN(hDesp)} h de desplazamiento, que se controlan por movilizaciones` : ""}${g.pres.cambios ? ` (${fmtN(g.pres.base)} h) + ${fmtN(g.pres.cambios)} h de cambios de alcance cobrados` : ""}.</div>
       ${fuera > 0 ? `<div class="hint"><b>${fmtN(fuera)} h registradas en el contrato fuera de órdenes</b> (preparación, coordinación, días fuera de los viajes o anteriores a registrar las órdenes).</div>` : ""}
     </div>`;
   return b1 + b2;
@@ -2994,11 +2996,14 @@ function renderInfRentab(){
 // Horas normales y extra compensadas con tiempo: a costo de la hora. Extra de domingo/festivo pagada en dinero:
 // costo de la hora + recargo. Bono de campo: valor por día en campo, repartido entre los proyectos de ese día.
 const COSTOS_DEFAULT = { factor:1.4963, horasMes:182, recargoDominical:115, valorBono:0 };
-const CAT_MOVILIZACION = "Movilización (vuelos, buses, camioneta Process–hotel)";
-const CAT_TRANSPORTE_INTERNO = "Transporte interno (hotel–campo)";
+const CAT_MOVILIZACION = "Movilización";              // vuelos, buses, camioneta Process–hotel (se cobra aparte)
+const CAT_TRANSPORTE_INTERNO = "Transporte interno";   // hotel–campo (hace parte del día ingeniero)
+// Nombres que tuvieron estas categorías antes: se cuentan igual y se muestran con el nombre corto.
+const CAT_ALIAS = { "Transporte":CAT_MOVILIZACION, "Movilización (vuelos, buses, camioneta Process–hotel)":CAT_MOVILIZACION, "Transporte interno (hotel–campo)":CAT_TRANSPORTE_INTERNO };
+function catGasto(g){ return CAT_ALIAS[g.categoria] || g.categoria || ""; }
 const CATEGORIAS_GASTO = ["Viáticos", CAT_MOVILIZACION, CAT_TRANSPORTE_INTERNO, "Hospedaje","Alimentación","Materiales y equipos","Subcontratos","Otros"];
 // Gastos que son movilización (se cobra aparte): la categoría nueva y la antigua "Transporte" (registros de antes del cambio).
-function esGastoMovilizacion(g){ return g.categoria===CAT_MOVILIZACION || g.categoria==="Transporte"; }
+function esGastoMovilizacion(g){ return catGasto(g)===CAT_MOVILIZACION; }
 // Gastos que hacen parte del día ingeniero en campo (junto con sus horas y el bono).
 const GASTOS_DIA_INGENIERO = [CAT_TRANSPORTE_INTERNO, "Hospedaje", "Alimentación", "Viáticos"];
 function fmtCOP(v){ return (Number(v)||0).toLocaleString("es-CO", { style:"currency", currency:"COP", maximumFractionDigits:0 }); }
@@ -3083,7 +3088,7 @@ function renderProjCosto(p){
   const gs = gastosDe(p);
   const gRows = gs.map(g=>{
     const confirming = pendingConfirm && pendingConfirm.type==="deleteGasto" && pendingConfirm.key===g.id;
-    return `<tr><td data-label="Fecha">${g.fecha||"—"}</td><td data-label="Categoría">${escH(g.categoria||"")}</td><td data-label="Concepto">${escH(g.concepto||"")}${g.ordenId ? `<div class="hint">Orden ${escH(((p.ordenes||[]).find(o=>o.id===g.ordenId)||{}).numero || g.ordenNumero || "")}</div>` : ""}</td>
+    return `<tr><td data-label="Fecha">${g.fecha||"—"}</td><td data-label="Categoría">${escH(catGasto(g))}</td><td data-label="Concepto">${escH(g.concepto||"")}${g.ordenId ? `<div class="hint">Orden ${escH(((p.ordenes||[]).find(o=>o.id===g.ordenId)||{}).numero || g.ordenNumero || "")}</div>` : ""}</td>
       <td data-label="Valor"><b>${fmtCOP(g.valor)}</b></td>
       <td data-label="">${!puedeBorrarGasto(g) ? "" : confirming ? `<span class="confirmrow">¿Eliminar? <button class="tiny bad" data-act="confirm-del-gasto" data-id="${escH(g.id)}">Sí</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
         : `<button class="tiny bad" data-act="ask-del-gasto" data-id="${escH(g.id)}">Eliminar</button>`}</td></tr>`;
@@ -3154,7 +3159,8 @@ function aPesos(f, v){
 // Costo de cada orden: horas de sus ingenieros en el código del contrato entre la salida y el regreso (más
 // DIAS_INFORME_ORDEN días después para informes), el bono de campo de esos días y los gastos asignados a la orden.
 const DIAS_INFORME_ORDEN = 5;
-const SIN_REGRESO = "9999-12-31";   // orden sin fecha de regreso: el ingeniero sigue en campo
+const SIN_REGRESO = "9999-12-31";
+const DIAS_IDA_ANTES = 3;           // desplazamiento registrado hasta 3 días antes de la salida = viaje de ida de esa orden   // orden sin fecha de regreso: el ingeniero sigue en campo
 const ORDEN_CON_VENTA = ["En ejecución","Ejecutada pendiente de pago","Cerrada"];
 function valorOrdenOriginal(p, o){ const f = finDe(p), v = f && f.valoresOrden ? f.valoresOrden[o.id] : null; return v==null || v==="" || isNaN(Number(v)) ? null : Number(v); }
 function ordenesVigentes(p){ return (p.ordenes||[]).filter(o=>o.estado!=="Cancelada"); }
@@ -3176,6 +3182,9 @@ function repartoOrdenes(p){
   (h.regs||[]).forEach(d=>{
     if(AUSENCIA_TYPES.includes(d.tipoHora||"Normal") || !(Number(d.horas) > 0) || !d.fecha){ return; }
     let t = tramos.find(t=>enViaje(t.v, d));
+    // El viaje de ida registrado hasta DIAS_IDA_ANTES días antes de la salida pertenece a ese viaje.
+    if(!t && d.actividad===ACTIVIDAD_DESPLAZAMIENTO) t = tramos.filter(t=>deIng(t.v,d) && d.fecha < t.v.salida && d.fecha >= sumarDias(t.v.salida, -DIAS_IDA_ANTES))
+      .sort((a,b)=>a.v.salida.localeCompare(b.v.salida))[0];
     if(!t) t = tramos.filter(t=>t.v.regreso && deIng(t.v,d) && d.fecha > t.v.regreso && d.fecha <= sumarDias(t.v.regreso, DIAS_INFORME_ORDEN))
       .sort((a,b)=>b.v.regreso.localeCompare(a.v.regreso))[0];
     if(t) porOrden[t.o.id].push(d); else sinOrden.push(d);
@@ -3388,7 +3397,7 @@ function desgloseServicio(p){
   const desp = h.regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal") && (Number(d.horas)||0) > 0);
   const moMov = costoRegistros(desp).manoObra, horasMov = desp.reduce((a,d)=>a+(Number(d.horas)||0), 0);
   const suma = f => gastosDe(p).filter(f).reduce((a,g)=>a+(Number(g.valor)||0), 0);
-  const gMov = suma(esGastoMovilizacion), gDia = suma(g=>GASTOS_DIA_INGENIERO.includes(g.categoria));
+  const gMov = suma(esGastoMovilizacion), gDia = suma(g=>GASTOS_DIA_INGENIERO.includes(catGasto(g)));
   const otros = c.gastos - gMov - gDia;
   const horasYBono = c.total - c.gastos - moMov;
   return { total:c.total, mov: moMov + gMov, moMov, horasMov, gMov, dia: horasYBono + gDia, horasYBono, gDia, otros };
