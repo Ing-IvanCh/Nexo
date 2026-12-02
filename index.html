@@ -133,7 +133,7 @@
    Las variables de :root definen colores, radios y sombras; cambiarlas aquí cambia toda la app. */
 :root{
   --text:#1D1D1F; --sub:#6E6E73; --border:rgba(60,60,67,0.15);
-  --primary:#007AFF; --primary-d:#0062CC;
+  --primary:#007AFF; --primary-d:#0062CC; --primary-bg:#007AFF;   /* primary-bg: fondo de botones y pestaña activa (texto blanco encima) */
   --ok:#34C759; --warn:#FF9500; --bad:#FF3B30;
   --okbg:rgba(52,199,89,0.14); --warnbg:rgba(255,149,0,0.15); --badbg:rgba(255,59,48,0.13);
   --radius-lg:20px; --radius-md:13px; --radius-sm:10px; --radius-pill:999px;
@@ -151,48 +151,44 @@
 /* Modo oscuro automático si el teléfono o computador está en modo oscuro. */
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --text:#F5F5F7; --sub:#98989D; --border:rgba(255,255,255,0.12);
-    --primary:#0A84FF; --primary-d:#3399FF;
-    --ok:#30D158; --warn:#FF9F0A; --bad:#FF453A;
-    --okbg:rgba(48,209,88,0.18); --warnbg:rgba(255,159,10,0.18); --badbg:rgba(255,69,58,0.18);
-    --glass-bg:rgba(44,44,46,0.55); --glass-border:rgba(255,255,255,0.12); --menu-bg:rgba(44,44,46,0.97);
-    --glass-shadow:0 1px 0 rgba(255,255,255,0.06) inset, 0 8px 28px rgba(0,0,0,0.35);
-    --fill:rgba(118,118,128,0.24); --fill-strong:rgba(58,58,60,0.75);
-    --accent:rgba(10,132,255,0.2);
-    --tab-track:rgba(118,118,128,0.2);
+    /* Azul marino de la marca Nexo: superficies sólidas (sin transparencia) para que se lea parejo. */
+    --text:#E8EFF9; --sub:#9DB0C9; --border:rgba(148,178,222,0.16);
+    --primary:#4DA3FF; --primary-d:#7AB9FF; --primary-bg:#2670D2;
+    --ok:#3DD68C; --warn:#FFB443; --bad:#FF6B61;
+    --okbg:rgba(61,214,140,0.16); --warnbg:rgba(255,180,67,0.16); --badbg:rgba(255,107,97,0.16);
+    --glass-bg:#14223A; --glass-border:rgba(148,178,222,0.14); --menu-bg:#1A2B47;
+    --glass-shadow:0 10px 30px rgba(2,8,20,0.45);
+    --fill:rgba(148,178,222,0.10); --fill-strong:#1E3050;
+    --accent:rgba(77,163,255,0.16);
+    --tab-track:#13203A;
   }
 }
 :root[data-theme="dark"]{
-  --text:#F5F5F7; --sub:#98989D; --border:rgba(255,255,255,0.12);
-  --primary:#0A84FF; --primary-d:#3399FF;
-  --ok:#30D158; --warn:#FF9F0A; --bad:#FF453A;
-  --okbg:rgba(48,209,88,0.18); --warnbg:rgba(255,159,10,0.18); --badbg:rgba(255,69,58,0.18);
-  --glass-bg:rgba(44,44,46,0.55); --glass-border:rgba(255,255,255,0.12); --menu-bg:rgba(44,44,46,0.97);
-  --glass-shadow:0 1px 0 rgba(255,255,255,0.06) inset, 0 8px 28px rgba(0,0,0,0.35);
-  --fill:rgba(118,118,128,0.24); --fill-strong:rgba(58,58,60,0.75);
-  --accent:rgba(10,132,255,0.2);
-  --tab-track:rgba(118,118,128,0.2);
+  /* Azul marino de la marca Nexo: superficies sólidas (sin transparencia) para que se lea parejo. */
+  --text:#E8EFF9; --sub:#9DB0C9; --border:rgba(148,178,222,0.16);
+  --primary:#4DA3FF; --primary-d:#7AB9FF; --primary-bg:#2670D2;
+  --ok:#3DD68C; --warn:#FFB443; --bad:#FF6B61;
+  --okbg:rgba(61,214,140,0.16); --warnbg:rgba(255,180,67,0.16); --badbg:rgba(255,107,97,0.16);
+  --glass-bg:#14223A; --glass-border:rgba(148,178,222,0.14); --menu-bg:#1A2B47;
+  --glass-shadow:0 10px 30px rgba(2,8,20,0.45);
+  --fill:rgba(148,178,222,0.10); --fill-strong:#1E3050;
+  --accent:rgba(77,163,255,0.16);
+  --tab-track:#13203A;
 }
 /* Base: tamaño de cajas, fondo con degradado y tipografía. */
 *{box-sizing:border-box}
 html{
   background:
-    radial-gradient(900px 500px at 10% -5%, rgba(0,122,255,0.16), transparent 60%),
-    radial-gradient(800px 500px at 100% 0%, rgba(175,82,222,0.12), transparent 55%),
-    radial-gradient(800px 600px at 50% 100%, rgba(52,199,89,0.08), transparent 60%),
-    #F2F2F7;
+    radial-gradient(1100px 520px at 15% -10%, rgba(0,122,255,0.10), transparent 65%),
+    #EEF2F7;
   min-height:100%;
 }
 @media (prefers-color-scheme: dark){ html:not([data-theme="light"]){ background:
-    radial-gradient(900px 500px at 10% -5%, rgba(10,132,255,0.22), transparent 60%),
-    radial-gradient(800px 500px at 100% 0%, rgba(191,90,242,0.16), transparent 55%),
-    radial-gradient(800px 600px at 50% 100%, rgba(48,209,88,0.1), transparent 60%),
-    #000000; } }
+    radial-gradient(1100px 520px at 15% -10%, rgba(77,163,255,0.14), transparent 65%),
+    #0B1628; } }
 html[data-theme="dark"]{ background:
-    radial-gradient(900px 500px at 10% -5%, rgba(10,132,255,0.22), transparent 60%),
-    radial-gradient(800px 500px at 100% 0%, rgba(191,90,242,0.16), transparent 55%),
-    radial-gradient(800px 600px at 50% 100%, rgba(48,209,88,0.1), transparent 60%),
-    #000000; }
+    radial-gradient(1100px 520px at 15% -10%, rgba(77,163,255,0.14), transparent 65%),
+    #0B1628; }
 body{
   margin:0;background:transparent;color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -229,8 +225,8 @@ h1{font-size:28px;font-weight:700;letter-spacing:-0.015em;color:var(--text);marg
 }
 .menu-item{padding:11px 14px;border-radius:var(--radius-sm);cursor:pointer;font-size:14px;font-weight:600;color:var(--text)}
 .menu-item:hover{background:var(--accent)}
-.menu-item.active{background:var(--primary);color:#fff}
-.tab.active{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,0.35), 0 1px 0 rgba(255,255,255,0.3) inset}
+.menu-item.active{background:var(--primary-bg);color:#fff}
+.tab.active{background:var(--primary-bg);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,0.35), 0 1px 0 rgba(255,255,255,0.3) inset}
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
 .monthbox{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:0;padding:2px 6px}
 .monthbox label{margin:0;font-size:13px;color:var(--sub);font-weight:500}
@@ -264,7 +260,7 @@ h1{font-size:28px;font-weight:700;letter-spacing:-0.015em;color:var(--text);marg
 .brandright{display:flex;align-items:center;gap:14px;min-width:0}
 .avatar{width:38px;height:38px;border-radius:50%;flex:none;padding:0;margin:0;border:1px solid var(--glass-border);background:var(--fill);
   color:var(--primary);font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.avatar[aria-expanded="true"]{background:var(--primary);color:#fff}
+.avatar[aria-expanded="true"]{background:var(--primary-bg);color:#fff}
 .cuenta .menu-pop{min-width:290px}
 .cuenta-quien{padding:10px 14px 8px;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text);min-width:0}
 .cuenta-quien b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -316,7 +312,7 @@ textarea{resize:vertical;min-height:54px;line-height:1.45}
 button{font-family:inherit}
 button.primary{
   margin-top:18px;width:100%;padding:13px;border:none;border-radius:var(--radius-md);
-  background:var(--primary);color:#fff;font-size:15px;font-weight:600;cursor:pointer;
+  background:var(--primary-bg);color:#fff;font-size:15px;font-weight:600;cursor:pointer;
   box-shadow:0 4px 14px rgba(0,122,255,0.3), 0 1px 0 rgba(255,255,255,0.35) inset;
   transition:background .15s ease, transform .1s ease;
 }
@@ -453,9 +449,10 @@ tr.prow{cursor:pointer}
 tr.prow:hover td{background:var(--accent)}
 tr.prow.psel td{background:var(--accent)}
 .palert{font-size:13px;border-radius:var(--radius-sm);padding:10px 12px;margin:8px 0;line-height:1.5}
-.palert.bad{background:var(--badbg)}
-.palert.warn{background:var(--warnbg)}
-.palert.info{background:var(--accent)}
+.palert{border-left:3px solid var(--primary);background:var(--fill)}
+.palert.bad{border-left-color:var(--bad);background:var(--badbg)}
+.palert.warn{border-left-color:var(--warn);background:var(--warnbg)}
+.palert.info{border-left-color:var(--primary);background:var(--accent)}
 .palert a{color:var(--primary);cursor:pointer;font-weight:600;text-decoration:underline}
 /* Proyectos: avisos en una lista compacta (un punto de color por aviso) */
 .atencion{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;margin:4px 0 14px}
@@ -550,6 +547,7 @@ const ACTIVIDAD_GRUPOS = [
     ["Desarrollo de ingeniería", "Programación, configuración, demos, análisis de datos."],
     ["Desarrollo de plano", "Planos, diagramas, arquitecturas."],
     ["Pruebas y puesta en marcha", "Pruebas con el cliente, comisionamiento, ajustes de programa, casos con el fabricante (TAC)."],
+    ["Preparación de servicio", "Alistar herramientas y documentos, revisar planos, planear la visita, permisos e inducciones del cliente antes de salir a campo."],
     ["Preparación de equipos en taller", "Configuración y pruebas de equipos en oficina antes de enviarlos a campo."],
     ["Servicio (en campo)", "Trabajo en el sitio del cliente, incluido el traslado diario hotel–campo."],
     ["Servicio remoto", "Conexión remota al sistema del cliente."],
@@ -619,7 +617,8 @@ const FESTIVOS_CO = {
 };
 // Actividad que cuenta como día en campo para el bono de campo.
 const ACTIVIDAD_CAMPO = "Servicio (en campo)";
-const ACTIVIDAD_DESPLAZAMIENTO = "Desplazamiento a/desde campo";   // se controla por movilizaciones, no cuenta como día de campo
+const ACTIVIDAD_DESPLAZAMIENTO = "Desplazamiento a/desde campo";
+const ACTIVIDADES_PREPARACION = ["Preparación de servicio", "Preparación de equipos en taller"];   // se muestran aparte dentro del día ingeniero   // se controla por movilizaciones, no cuenta como día de campo
 // Abreviaturas de los días, en el orden de getUTCDay() (0 = domingo).
 const DIAS_SEMANA = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 // true si la fecha es festivo en Colombia (lista FESTIVOS_CO).
@@ -2307,7 +2306,7 @@ async function downloadInformeProyecto(projId, conDinero){
         if(x.pron) filas.push(["Pronóstico al cierre", `costo ${fmtCOP(x.pron.costo)} · margen ${fmtCOP(x.pron.margen)} (${fmtPct(x.pron.margenPct)})`]);
         if(cp && cp.gastos) filas.push(["Gastos incluidos en el costo", fmtCOP(cp.gastos)]);
         const dg = !esContrato(p) && esContratoOrdenes(p) ? desgloseServicio(p) : null;
-        if(dg) filas.push(["Costo del día ingeniero (campo)", `${fmtCOP(dg.dia)} (horas y bono ${fmtCOP(dg.horasYBono)} + transporte interno, hospedaje, alimentación y viáticos ${fmtCOP(dg.gDia)})`],
+        if(dg) filas.push(["Costo del día ingeniero (campo)", `${fmtCOP(dg.dia)} (horas y bono ${fmtCOP(dg.horasYBono)} + transporte interno, hospedaje, alimentación y viáticos ${fmtCOP(dg.gDia)})${dg.horasPrep ? `; incluye ${fmtN(dg.horasPrep)} h de preparación (${fmtCOP(dg.moPrep)})` : ""}`],
           ["Costo de movilización", `${fmtCOP(dg.mov)} (${fmtN(dg.horasMov)} h de desplazamiento + vuelos, buses y camioneta ${fmtCOP(dg.gMov)})`], ["Otros gastos", fmtCOP(dg.otros)]);
       }
       body += wTable(["Concepto","Valor"], [3600,6400], filas);
@@ -3520,11 +3519,14 @@ function desgloseServicio(p){
   if(c.cargando || c.error || !h || !h.regs) return null;
   const desp = h.regs.filter(d=>d.actividad===ACTIVIDAD_DESPLAZAMIENTO && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal") && (Number(d.horas)||0) > 0);
   const moMov = costoRegistros(desp).manoObra, horasMov = desp.reduce((a,d)=>a+(Number(d.horas)||0), 0);
+  // Preparación (dentro del día ingeniero): se muestra aparte para saber cuánto tiempo toma preparar el servicio.
+  const prep = h.regs.filter(d=>ACTIVIDADES_PREPARACION.includes(d.actividad) && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal") && (Number(d.horas)||0) > 0);
+  const horasPrep = prep.reduce((a,d)=>a+(Number(d.horas)||0), 0), moPrep = costoRegistros(prep).manoObra;
   const suma = f => gastosDe(p).filter(f).reduce((a,g)=>a+(Number(g.valor)||0), 0);
   const gMov = suma(esGastoMovilizacion), gDia = suma(g=>GASTOS_DIA_INGENIERO.includes(catGasto(g)));
   const otros = c.gastos - gMov - gDia;
   const horasYBono = c.total - c.gastos - moMov;
-  return { total:c.total, mov: moMov + gMov, moMov, horasMov, gMov, dia: horasYBono + gDia, horasYBono, gDia, otros };
+  return { total:c.total, mov: moMov + gMov, moMov, horasMov, gMov, dia: horasYBono + gDia, horasYBono, gDia, otros, horasPrep, moPrep };
 }
 function desgloseServicioHTML(p){
   const d = desgloseServicio(p);
@@ -3537,7 +3539,7 @@ function desgloseServicioHTML(p){
     </div>
     <div class="hint" style="margin-bottom:8px">Costo del servicio por concepto.
       <b>Movilización</b>: ${fmtN(d.horasMov)} h de "${ACTIVIDAD_DESPLAZAMIENTO}" (${fmtCOP(d.moMov)}) + gastos de movilización — vuelos, buses, camioneta Process–hotel (${fmtCOP(d.gMov)}).
-      <b>Día ingeniero</b>: demás horas y bono de campo (${fmtCOP(d.horasYBono)}) + transporte interno hotel–campo, hospedaje, alimentación y viáticos (${fmtCOP(d.gDia)}).
+      <b>Día ingeniero</b>: demás horas y bono de campo (${fmtCOP(d.horasYBono)}) + transporte interno hotel–campo, hospedaje, alimentación y viáticos (${fmtCOP(d.gDia)}).${d.horasPrep ? ` Incluye <b>${fmtN(d.horasPrep)} h de preparación</b> (${fmtCOP(d.moPrep)}).` : ""}
       <b>Otros</b>: materiales, subcontratos y otros.</div>`;
 }
 // Rentabilidad de un contrato por órdenes: cupo, venta de las órdenes, margen del contrato y tabla por orden.
