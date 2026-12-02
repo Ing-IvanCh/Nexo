@@ -359,12 +359,12 @@ tr:last-child td{border-bottom:none}
 .b-extra{background:var(--warnbg);color:var(--warn)}
 .b-ausencia{background:var(--accent);color:var(--primary)}
 
-.del{color:var(--bad);cursor:pointer;font-size:12px;font-weight:600;background:none;border:none;padding:0}
+.del{color:var(--bad);cursor:pointer;font-size:12px;font-weight:600;background:none;border:none;padding:8px 6px;margin:-8px -6px;min-height:32px}
 /* Solo consulta: se ocultan los botones que modifican datos y se avisa arriba. */
 .ronote{font-size:13px;color:var(--sub);background:var(--accent);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 10px}
 .ro [data-act="save-engineer"], .ro [data-act="ask-del-engineer"], .ro .accrow, .ro .eq_add, .ro [data-act="costos-save"],
 .ro [data-act="cb-trat"], .ro [data-act="cb-dom-pago"], .ro [data-act="cb-bono-pago"], .ro [data-act="cb-saldo-pago"], .ro [data-act="cb-save-saldo"],
-.ro [data-act="proj-save"], .ro [data-act="ask-del-proj"], .ro [data-act^="orden-"], .ro [data-act="ask-del-orden"], .ro [data-act^="viaje-"], .ro [data-act="ask-del-viaje"], .ro .ordenform{display:none !important}
+.ro [data-act="proj-save"], .ro [data-act="ask-del-proj"], .ro [data-act="orden-new"], .ro [data-act^="orden-"], .ro [data-act="ask-del-orden"], .ro [data-act^="viaje-"], .ro [data-act="ask-del-viaje"], .ro .ordenform{display:none !important}
 /* Usuarios y accesos */
 .rolhelp{margin-top:8px;display:grid;gap:3px;font-size:12px}
 .rolchecks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:6px}
@@ -429,6 +429,13 @@ h4.fgrupo{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--border);fo
 h4.fgrupo + .row2, h4.fgrupo + label{margin-top:10px}
 .fresumen + h4.fgrupo, h4.fgrupo:first-child{border-top:0;padding-top:0;margin-top:18px}
 .zonaborrar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+.tl-corto{display:none}
+@media(max-width:600px){
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:none;white-space:nowrap}
+  .tl-largo{display:none} .tl-corto{display:inline}
+}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sem{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sub);opacity:.35}
 .sem.ok{background:var(--ok);opacity:1} .sem.warn{background:var(--warn);opacity:1} .sem.bad{background:var(--bad);opacity:1}
@@ -479,7 +486,7 @@ details.ayuda .hint{margin-top:6px;line-height:1.5}
 .pbar-in.warn{background:var(--warn)}
 .pbar-in.bad{background:var(--bad)}
 .pbar-in.neutro{background:var(--sub);opacity:.55}
-.viaje{margin-bottom:4px} .vbadges{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.viaje{margin-bottom:6px} .viaje .hint{white-space:nowrap} .vbadges{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
 .oaviso{margin-top:4px;color:var(--warn);font-weight:600}
 @media(max-width:560px){.tabs{border-radius:var(--radius-lg)}}
 
@@ -674,6 +681,9 @@ function showGlobalError(context, err){
 // Confirmación en pantalla pendiente (¿Seguro? Sí/No), en lugar de las ventanas confirm() del navegador.
 let pendingConfirm = null;
 // Páginas: las principales van en la barra; las demás en el menú ☰ (cuando el usuario tiene más de 4).
+// Nombre corto de cada pestaña para pantallas angostas (celular).
+const TAB_CORTO = { form:"Registrar", resumen:"Resumen", misproyectos:"Mis proyectos", proyectos:"Proyectos", informes:"Informes" };
+function tabLabel(v, l){ return TAB_CORTO[v] && TAB_CORTO[v]!==l ? `<span class="tl-largo">${l}</span><span class="tl-corto" aria-hidden="true">${TAB_CORTO[v]}</span>` : l; }
 const MAIN_PAGES = [["form","Registrar / Mis actividades"],["misproyectos","Mis proyectos"],["resumen","Resumen general"],["proyectos","Proyectos"],["informes","Informes"]];
 const MENU_PAGES = [["equipo","Equipo"],["compensatorios","Compensatorios"],["bonos","Bonos de campo"],["costos","Costos"],["usuarios","Usuarios y accesos"],["historial","Historial de cambios"]];
 let menuOpen = false;
@@ -763,7 +773,7 @@ const CAP_ACCION = {
   "acc-create":"admin", "acc-resend":"admin", "ask-acc-remove":"admin", "confirm-acc-remove":"admin",
   "save-engineer":"admin", "confirm-rename":"admin", "ask-del-engineer":"admin", "confirm-del-engineer":"admin",
   "proj-new":"admin", "proj-save":"admin", "ask-del-proj":"admin", "confirm-del-proj":"admin",
-  "orden-save":"admin", "orden-edit":"admin", "ask-del-orden":"admin", "confirm-del-orden":"admin",
+  "orden-save":"admin", "orden-edit":"admin", "orden-new":"admin", "ask-del-orden":"admin", "confirm-del-orden":"admin",
   "viaje-new":"admin", "viaje-edit":"admin", "viaje-save":"admin", "ask-del-viaje":"admin", "confirm-del-viaje":"admin",
   "costos-save":"costos.editar", "rent-save":"costos.editar", "orden-valores-save":"costos.editar", "gasto-save":"gastos.crear",
   "cb-trat":"comp.editar", "cb-dom-pago":"comp.editar", "cb-bono-pago":"comp.editar", "cb-saldo-pago":"comp.editar", "cb-save-saldo":"comp.editar",
@@ -970,6 +980,7 @@ function render(){
   pistaActividad();
   accesibilidad();
   alinearTablas();
+  fechasLegibles(document.getElementById("app"));
 }
 function renderPantalla(){
   // Sin sesión (o mientras se verifica) solo se muestra la pantalla de inicio; nada de la app.
@@ -985,7 +996,7 @@ function renderPantalla(){
     ${limitesAlcanzados.size ? `<div class="msg bad" style="display:block"><b>Aviso:</b> hay más datos de los que la app alcanza a leer de una vez, así que algunos totales pueden estar incompletos: ${escH([...limitesAlcanzados].join("; "))}. Avisa al administrador de la app.</div>` : ""}
     ${globalError ? `<div class="msg bad" style="display:block">${escH(globalError)} <button class="tiny" id="btn_dismiss_error" style="margin-left:8px">Cerrar</button></div>` : ""}
     <div class="tabs">
-      ${barra.map(([v,l])=>`<div class="tab ${view===v?'active':''}" data-tab="${v}">${l}</div>`).join("\n      ")}
+      ${barra.map(([v,l])=>`<div class="tab ${view===v?'active':''}" data-tab="${v}">${tabLabel(v,l)}</div>`).join("\n      ")}
       ${menu.some(([v])=>v===view) ? `<div class="tab active" data-tab="${view}">${menu.find(([v])=>v===view)[1]}</div>` : ""}
     </div>
     ${(view==='form'||view==='resumen'||view==='compensatorios'||view==='bonos'||view==='informes') ? `<div class="toolbar"><div class="monthbox"><label style="margin:0">Mes:</label><input type="month" id="month_sel" value="${selectedMonth}"></div></div>` : ""}
@@ -1002,13 +1013,23 @@ function renderPantalla(){
 const COLS_NUM = new Set(["Horas","Extra","Registros","Total","Presupuesto","Consumido","Disponible","Valor","Costo","Margen","%","Facturables",
   "No facturables","Utilización","Horas extra","Saldo","Pagado","Pendiente","Días","Monto","Bono"]);
 const COLS_NW = new Set(["Fecha","Desde","Hasta","Fin","Programada","Año","Código","Consumo","Vendido","Estado","Tipo","Mi rol","Semáforo"]);
+const MESES_CORTOS = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function fechaLegible(iso){ const [y,m,d] = iso.split("-").map(Number); return m>=1 && m<=12 ? `${d} ${MESES_CORTOS[m-1]} ${y}` : iso; }
+// Cambia las fechas AAAA-MM-DD que se muestran como texto por "3 nov 2026".
+// No toca campos de formulario, listas desplegables ni lo que se guarda.
+function fechasLegibles(raiz){
+  const w = document.createTreeWalker(raiz || document.body, NodeFilter.SHOW_TEXT, { acceptNode: n =>
+    /\b\d{4}-\d{2}-\d{2}\b/.test(n.nodeValue) && !n.parentElement.closest("textarea,select,option,script,style,input,.nofecha") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+  const nodos = []; while(w.nextNode()) nodos.push(w.currentNode);
+  nodos.forEach(n=>{ n.nodeValue = n.nodeValue.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (s)=>fechaLegible(s)); });
+}
 function alinearTablas(){
   document.querySelectorAll("table").forEach(t=>{
     const cab = [...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());
     if(!cab.length) return;
     t.querySelectorAll("thead th").forEach((th,i)=>{ if(COLS_NUM.has(cab[i])) th.classList.add("num"); else if(COLS_NW.has(cab[i])) th.classList.add("nw"); });
     t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{
-      const k = td.getAttribute("data-label") || cab[i];
+      const k = tr.children.length===cab.length ? cab[i] : (td.getAttribute("data-label") || cab[i]);
       if(COLS_NUM.has(k)) td.classList.add("num"); else if(COLS_NW.has(k)) td.classList.add("nw");
     }));
   });
@@ -1037,7 +1058,7 @@ function renderForm(){
     <label>Ingeniero</label>
     ${isOwner ? `<select id="eng_select">${options}</select>` : `<div class="fixedeng">${escH(myEngineer)}</div>`}
 
-    <form id="entry_form">
+    <form id="entry_form" style="margin-top:18px">
       <div class="row2">
         <div><label>Fecha</label><input type="date" id="f_fecha" value="${todayStr()}" required></div>
         <div>
@@ -1215,7 +1236,7 @@ function renderResumen(){
       ${e.taskList.length ? `<div class="tasklist">${e.taskList.map(t=>
           `<div class="taskrow"><span>${escH(t.proyecto)} · ${escH(t.actividad)}</span><span><span class="badge ${badgeClass(t.estado)}">${escH(t.estado||"")}</span> ${t.pct!=null?escH(t.pct)+"%":"—"}</span></div>`
         ).join("")}</div>` : ""}
-      <div class="estrow">Horas estimadas/semana: <input type="number" min="0" step="0.5" class="est_input" data-eng="${escH(estKey)}" value="${escH(estVal)}" placeholder="ej. 40"></div>
+      <div class="estrow">Horas estimadas/semana: <input type="number" min="0" step="0.5" class="est_input" aria-label="Horas estimadas por semana de ${escH(eng.name||estKey)}" data-eng="${escH(estKey)}" value="${escH(estVal)}" placeholder="ej. 40"></div>
     </div>`;
   }).join("");
   return `
@@ -1551,6 +1572,7 @@ async function ejecutarAccion(act, ds){
   if(act === "orden-save"){ await saveOrden(ds.proj); return; }
   if(act === "orden-edit"){ editingOrden = { proj: ds.proj, id: ds.orden }; pendingConfirm = null; openFolds.add("sec-ordenes-"+ds.proj); render(); const el = document.getElementById("of_numero"); if(el) el.focus(); return; }
   if(act === "orden-cancel"){ editingOrden = null; render(); return; }
+  if(act === "orden-new"){ editingOrden = { proj: ds.proj, id: null }; editingViaje = null; pendingConfirm = null; openFolds.add("sec-ordenes-"+ds.proj); render(); const el = document.getElementById("of_numero"); if(el){ el.focus(); el.scrollIntoView({behavior:"smooth", block:"center"}); } return; }
   if(act === "viaje-new" || act === "viaje-edit"){ editingViaje = { proj: ds.proj, orden: ds.orden, id: ds.viaje || null }; editingOrden = null; pendingConfirm = null; openFolds.add("sec-ordenes-"+ds.proj); render(); const el = document.getElementById("vf_salida"); if(el){ el.scrollIntoView({behavior:"smooth", block:"center"}); } return; }
   if(act === "viaje-cancel"){ editingViaje = null; render(); return; }
   if(act === "viaje-save"){ await saveViaje(); return; }
@@ -1837,30 +1859,36 @@ function renderProyectos(){
   const tipoFiltroOpts = [["todos","Todos los tipos"]].concat(TIPOS_PROY.map(t=>[t,t]))
     .map(([v,l])=>`<option value="${v}" ${v===projFiltroTipo?"selected":""}>${l}</option>`).join("");
 
-  // Avisos: contratos por vencer, pendientes de pago y órdenes abiertas.
-  const alertas = [];
-  if(vencen.length) alertas.push(`<div class="palert bad"><b>Contratos por vencer:</b> ${vencen.map(p=>`<a data-act="proj-open" data-id="${escH(p.id)}">${escH(p.codigo)} ${escH(p.cliente||"")}</a> (${diasHasta(p.fechaFin)<0?"vencido":diasHasta(p.fechaFin)+" días"})`).join(" · ")}</div>`);
-  const sobre = projectsList.filter(p=>{ if(!conLineaBase(p)) return false; const c = consumoDe(p); return c && (c.nivel==="bad" || c.nivel==="warn"); });
-  if(sobre.length) alertas.push(`<div class="palert ${sobre.some(p=>consumoDe(p).nivel==="bad")?"bad":"warn"}"><b>Consumo de horas:</b> ${sobre.map(p=>{ const c = consumoDe(p); return `<a data-act="proj-open" data-id="${escH(p.id)}">${escH(p.codigo)} ${escH(p.cliente||"")}</a> (${Math.round(c.pct)} %)`; }).join(" · ")}</div>`);
+  // Avisos agrupados por proyecto: una línea con todo lo que tiene pendiente (vence, consumo, margen, avance, riesgos,
+  // cambios por cobrar, pago), con el color del aviso más grave. Al final, cuántas órdenes de contratos están abiertas.
+  const porProy = new Map();
+  const RANGO = { info:0, ok:0, warn:1, bad:2 };
+  const av = (id, nivel, txt)=>{ const p = projectsList.find(x=>x.id===id); if(!p) return; const r = porProy.get(id) || { p, nivel:"info", items:[] };
+    r.items.push(txt); if((RANGO[nivel]||0) > (RANGO[r.nivel]||0)) r.nivel = nivel; porProy.set(id, r); };
+  vencen.forEach(p=>{ const d = diasHasta(p.fechaFin); av(p.id, "bad", d < 0 ? "contrato vencido" : `contrato vence en ${pl(d,"día","días")}`); });
+  projectsList.filter(p=>conLineaBase(p)).forEach(p=>{ const c = consumoDe(p); if(c && (c.nivel==="bad" || c.nivel==="warn")) av(p.id, c.nivel, `consumo ${Math.round(c.pct)} %${c.unidad==="d" ? " de los días" : " de las horas"}`); });
   const ar = alertasRentabilidad();
-  if(ar.margen.length) alertas.push(`<div class="palert ${ar.margen.some(({x})=>x.nivel==="bad")?"bad":"warn"}"><b>Margen bajo:</b> ${ar.margen.map(({p,x})=>`<a data-act="proj-open" data-id="${escH(p.id)}">${escH(p.codigo)} ${escH(p.cliente||"")}</a> (${fmtPct(x.margenRef)})`).join(" · ")}</div>`);
-  if(ar.avance.length) alertas.push(`<div class="palert ${ar.avance.some(({x})=>x.nivelAvance==="bad")?"bad":"warn"}"><b>Avance atrasado frente a las horas:</b> ${ar.avance.map(({p,x})=>`<a data-act="proj-open" data-id="${escH(p.id)}">${escH(p.codigo)} ${escH(p.cliente||"")}</a> (avance ${fmtPct(x.avance)}, horas ${fmtPct(x.consPct)})`).join(" · ")}</div>`);
+  ar.margen.forEach(({p,x})=>av(p.id, x.nivel, `margen ${x.nivel==="bad" ? "en riesgo" : "bajo"} ${fmtPct(x.margenRef)}`));
+  ar.avance.forEach(({p,x})=>av(p.id, x.nivelAvance, `avance atrasado (avance ${fmtPct(x.avance)}, consumo ${fmtPct(x.consPct)})`));
   const ag = alertasGestion();
-  if(ag.riesgos.length) alertas.push(`<div class="palert bad"><b>Riesgos y problemas abiertos de impacto alto:</b> ${ag.riesgos.map(({g,codigo})=>`<a data-act="proj-open" data-id="${escH(g.proyId)}">${escH(codigo)}</a> ${escH(String(g.descripcion||"").slice(0,60))}`).join(" · ")}</div>`);
-  if(ag.cambios.length) alertas.push(`<div class="palert warn"><b>Cambios de alcance pendientes de cobrar:</b> ${ag.cambios.map(({g,codigo})=>`<a data-act="proj-open" data-id="${escH(g.proyId)}">${escH(codigo)}</a>${g.horas ? ` (+${fmtN(g.horas)} h)` : ""}`).join(" · ")}</div>`);
-  if(pendPago.length) alertas.push(`<div class="palert warn"><b>Pendientes de pago:</b> ${pendPago.map(p=>`<a data-act="proj-open" data-id="${escH(p.id)}">${escH(p.codigo)} ${escH(p.cliente||"")}</a>`).join(" · ")}</div>`);
-  if(nOrdAb) alertas.push(`<div class="palert info"><b>${pl(nOrdAb,"orden abierta","órdenes abiertas")}</b> en contratos vigentes.</div>`);
+  ag.riesgos.forEach(({g})=>av(g.proyId, "bad", `riesgo alto: ${escH(String(g.descripcion||"").slice(0,60))}`));
+  ag.cambios.forEach(({g})=>av(g.proyId, "warn", `cambio por cobrar${g.horas ? ` (+${fmtN(g.horas)} h)` : ""}`));
+  pendPago.forEach(p=>av(p.id, "warn", "pendiente de pago"));
+  const alertas = [...porProy.values()]
+    .sort((a,b)=>(RANGO[b.nivel]||0)-(RANGO[a.nivel]||0) || String(a.p.codigo).localeCompare(String(b.p.codigo), "es", {numeric:true}))
+    .map(r=>`<li class="${r.nivel==="info" ? "" : r.nivel}"><span class="dot" aria-hidden="true"></span><span><a data-act="proj-open" data-id="${escH(r.p.id)}">${escH(r.p.codigo)} ${escH(r.p.cliente||"")}</a>: ${r.items.join(" · ")}</span></li>`);
+  if(nOrdAb) alertas.push(`<li><span class="dot" aria-hidden="true"></span><span><b>${pl(nOrdAb,"orden abierta","órdenes abiertas")}</b> en contratos vigentes.</span></li>`);
 
   const detalle = projSel ? renderProjDetalle() : "";
   return `${detalle}
   ${renderTablero()}
   <div class="card">
     <details class="ayuda"><summary>¿Cómo funciona la numeración y qué ven los ingenieros?</summary><div class="hint">La numeración es automática por tipo: <b>3xxx</b> Proyectos · <b>20xx</b> Servicios · <b>0xxx</b> Internos (capacitaciones y demos). Los ingenieros solo ven en su lista los proyectos <b>Por ejecutar, En ejecución, Pendientes, Bloqueados</b> y <b>Contratos vigentes</b>. Toca un proyecto para ver su detalle, sus órdenes y las horas registradas.</div></details>
-    ${alertas.length ? `<div class="atencion"><div class="atencion-t">Requiere atención</div><ul>${alertas.map(a=>a.replace(/^<div class="palert (\w+)">/, '<li class="$1"><span class="dot" aria-hidden="true"></span><span>').replace(/<\/div>$/, '</span></li>')).join("")}</ul></div>` : ""}
+    ${alertas.length ? `<div class="atencion"><div class="atencion-t">Requiere atención</div><ul>${alertas.join("")}</ul></div>` : ""}
     <div class="ptools">
-      <input id="proj_busca" placeholder="Buscar código, cliente, nombre u OC…" value="${escH(projBusca)}">
-      <select id="proj_f_estado">${estadoFiltroOpts}</select>
-      <select id="proj_f_tipo">${tipoFiltroOpts}</select>
+      <input id="proj_busca" aria-label="Buscar proyecto" placeholder="Buscar código, cliente, nombre u OC…" value="${escH(projBusca)}">
+      <select id="proj_f_estado" aria-label="Filtrar por estado">${estadoFiltroOpts}</select>
+      <select id="proj_f_tipo" aria-label="Filtrar por tipo">${tipoFiltroOpts}</select>
       ${isOwner ? `<button class="primary" data-act="proj-new" style="margin-top:0;width:auto">+ Nuevo proyecto</button>` : ""}
     </div>
     <div class="hint" id="proj_count" style="margin-bottom:6px">${pl(list.length,"proyecto","proyectos")}</div>
@@ -2204,7 +2232,7 @@ const SEM_TXT = { ok:"Verde", warn:"Amarillo", bad:"Rojo" };
 function renderTablero(){
   if(!puede("proyectos.horas")) return "";
   const verCostos = puede("costos.ver");
-  const filas = projectsList.filter(proyActivo).map(filaTablero)
+  const filas = projectsList.filter(p=>proyActivo(p) && tipoProy(p)!=="Interno").map(filaTablero)
     .sort((a,b)=> PEOR[b.nivel]-PEOR[a.nivel] || String(b.p.codigo).localeCompare(String(a.p.codigo), "es", {numeric:true}));
   const nB = filas.filter(f=>f.nivel==="bad").length, nW = filas.filter(f=>f.nivel==="warn").length;
   const rows = filas.map(f=>{
@@ -2634,7 +2662,7 @@ function renderOrdenes(p){
       <td data-label="Vendido">${o.dias!=null && o.dias!=="" ? fmtN(o.dias)+" d" : "—"}${Number(o.movilizaciones) > 0 ? `<div class="hint">${fmtN(o.movilizaciones)} movilizaciones</div>` : ""}</td>
       <td data-label="Viajes">${ordenCampoCelda(p, o)}</td>
       <td data-label="Programada">${escH(o.fechaProgramada||"—")}</td>
-      <td data-label="Estado"><select class="orden_estado" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">${selOpts(ESTADOS_ORDEN, o.estado)}</select></td>
+      <td data-label="Estado"><select class="orden_estado" aria-label="Estado de la orden ${escH(o.numero||"")}" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">${selOpts(ESTADOS_ORDEN, o.estado)}</select></td>
       <td data-label="">${confirming
         ? `<span class="confirmrow">¿Eliminar? <button class="tiny bad" data-act="confirm-del-orden" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">Sí</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
         : `<button class="tiny" data-act="orden-edit" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">Editar</button> <button class="tiny bad" data-act="ask-del-orden" data-orden="${escH(o.id)}">Eliminar</button>`}</td>
@@ -2673,12 +2701,14 @@ function renderOrdenes(p){
       </div>
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="primary" data-act="orden-save" data-proj="${escH(p.id)}" style="margin-top:0;flex:1">${editando?"Guardar orden":"Agregar orden"}</button>
-        ${editando ? `<button class="secondary" data-act="orden-cancel" style="flex:1">Cancelar</button>` : ""}
+        <button class="secondary" data-act="orden-cancel" style="flex:1">Cancelar</button>
       </div>
     </div>`;
   const ejecTot = ords.reduce((a,o)=>a+(diasEjecutados(p,o)||0), 0);
   const resumen = ords.length ? `${ords.length}${abiertas?` · ${pl(abiertas,"abierta","abiertas")}`:""}${diasTot?` · ${fmtN(diasTot)} días vendidos`:""}${ejecTot?` · ${ejecTot} ejecutados`:""}` : "ninguna";
-  const inner = `${rows ? cbTable(["Orden","Fecha","Descripción","Vendido","Viajes","Programada","Estado",""], rows) : `<div class="hint">Sin órdenes registradas.</div>`}${formViaje(p)}${formOrden}`;
+  const formAbierto = editingOrden && editingOrden.proj===p.id;
+  const inner = `${rows ? cbTable(["Orden","Fecha","Descripción","Vendido","Viajes","Programada","Estado",""], rows) : `<div class="hint">Sin órdenes registradas.</div>`}${formViaje(p)}${formAbierto ? formOrden
+    : `<button class="secondary" data-act="orden-new" data-proj="${escH(p.id)}" style="margin-top:10px;width:auto">+ Nueva orden</button>`}`;
   return cbFold("sec-ordenes-"+p.id, secTitulo("Órdenes de servicio y compra", resumen), inner);
 }
 // Celda "En campo" de una orden: quién fue, cuándo, y días ejecutados contra los vendidos.
