@@ -436,6 +436,32 @@ h4.fgrupo + .row2, h4.fgrupo + label{margin-top:10px}
   .tab{flex:none;white-space:nowrap}
   .tl-largo{display:none} .tl-corto{display:inline}
 }
+/* Ficha: datos en lectura */
+.dlect{margin:6px 0 4px}
+.dlect-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 10px}
+.dlect-top h4.fgrupo{margin:0;padding:0;border:0}
+.dlect-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,calc(50% - 8px)),1fr));gap:12px 16px}
+.dlect-grid > div, .dlect-obj{display:flex;flex-direction:column;gap:3px;min-width:0}
+.dlect-grid span, .dlect-obj span{font-size:12px;color:var(--sub)}
+.dlect-grid b{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.dlect-obj{margin-top:12px} .dlect-obj div{font-size:14px;line-height:1.5;white-space:pre-wrap}
+/* Registro: formulario + resumen de hoy y de la semana (solo pantallas grandes) */
+.reside{display:none}
+@media(min-width:1200px){
+  .regrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+  .reside{display:block;position:sticky;top:12px}
+}
+.rlist{list-style:none;margin:0 0 6px;padding:0}
+.rlist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;border-bottom:1px solid var(--border)}
+.rlist li:last-child{border-bottom:0}
+.rlist li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
+.rlist li b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rlist.semana li.hoy span, .rlist.semana li.hoy b{color:var(--primary)}
+/* Resumen general: tarjetas de ingenieros en columnas */
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:16px;margin-bottom:16px;align-items:start}
+.sumgrid .sumcard, .sumgrid .sumcard:first-child, .sumgrid .sumcard:last-child{
+  background:var(--glass-bg);border:1px solid var(--glass-border);box-shadow:var(--glass-shadow);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:var(--radius-lg);padding:18px;min-width:0}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sem{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sub);opacity:.35}
 .sem.ok{background:var(--ok);opacity:1} .sem.warn{background:var(--warn);opacity:1} .sem.bad{background:var(--bad);opacity:1}
@@ -772,7 +798,7 @@ function etiquetaRoles(){
 const CAP_ACCION = {
   "acc-create":"admin", "acc-resend":"admin", "ask-acc-remove":"admin", "confirm-acc-remove":"admin",
   "save-engineer":"admin", "confirm-rename":"admin", "ask-del-engineer":"admin", "confirm-del-engineer":"admin",
-  "proj-new":"admin", "proj-save":"admin", "ask-del-proj":"admin", "confirm-del-proj":"admin",
+  "proj-new":"admin", "proj-save":"admin", "proj-edit-datos":"admin", "proj-cancel-datos":"admin", "ask-del-proj":"admin", "confirm-del-proj":"admin",
   "orden-save":"admin", "orden-edit":"admin", "orden-new":"admin", "ask-del-orden":"admin", "confirm-del-orden":"admin",
   "viaje-new":"admin", "viaje-edit":"admin", "viaje-save":"admin", "ask-del-viaje":"admin", "confirm-del-viaje":"admin",
   "costos-save":"costos.editar", "rent-save":"costos.editar", "orden-valores-save":"costos.editar", "gasto-save":"gastos.crear",
@@ -828,6 +854,7 @@ let projFiltroEstado = "activos", projFiltroTipo = "todos", projBusca = "";
 let misHoras = null;             // horas propias del ingeniero por código de proyecto (página Mis proyectos)
 let projHoras = {};            // id -> {loading} | {rows,total,extra,n} | {error}
 let editingOrden = null;       // {proj, id} de la orden en edición
+let editandoDatos = null;      // id del proyecto cuyos datos están abiertos para editar (si no, la ficha los muestra en lectura)
 let editingViaje = null;       // {proj, orden, id|null} del viaje que se agrega o edita
 
 // Contenedor donde se dibuja toda la app.
@@ -1054,6 +1081,7 @@ function renderForm(){
   const proyOpts = [`<option value="${SIN_PROYECTO}">`, `<option value="${POR_DEFINIR}">`]
     .concat(projectsList.filter(proyActivo).map(p=>`<option value="${escH(projectOptionLabel(p))}">`)).join("");
   return `
+  <div class="regrid">
   <div class="card">
     <label>Ingeniero</label>
     ${isOwner ? `<select id="eng_select">${options}</select>` : `<div class="fixedeng">${escH(myEngineer)}</div>`}
@@ -1100,12 +1128,39 @@ function renderForm(){
       <div class="msg ${formMsg?formMsgType:""}" id="msgbox">${escH(formMsg)}</div>
     </form>
   </div>
+  ${resumenRegistro()}
+  </div>
   <div class="card">
     <div class="sub" style="margin-bottom:8px">Mis actividades — ${escH(selectedEngineer)} — ${monthLabel(selectedMonth)}</div>
     <div class="scroll-x">${renderMyTable()}</div>
   </div>`;
 }
 
+// Recuadro al lado del formulario (solo pantallas grandes): lo registrado hoy y en la semana por el ingeniero elegido.
+const DIAS_CORTOS = ["dom","lun","mar","mié","jue","vie","sáb"];
+function resumenRegistro(){
+  const hoy = todayStr();
+  if(selectedMonth !== hoy.slice(0,7)) return `<aside class="card reside"><h4 class="cbh" style="margin-top:0">Hoy</h4><div class="hint">Estás viendo ${monthLabel(selectedMonth)}. El resumen de hoy y de la semana aparece en el mes actual.</div></aside>`;
+  const deHoy = myEntries.filter(d=>d.fecha===hoy);
+  const horasHoy = deHoy.filter(d=>!AUSENCIA_TYPES.includes(d.tipoHora||"Normal")).reduce((a,d)=>a+(Number(d.horas)||0), 0);
+  const lun = new Date(hoy+"T12:00:00"); lun.setDate(lun.getDate() - ((lun.getDay()+6)%7));
+  const dias = [...Array(7)].map((_,k)=>{ const d = new Date(lun); d.setDate(lun.getDate()+k); return d.toISOString().slice(0,10); });
+  const filasSemana = dias.map(f=>{
+    const regs = myEntries.filter(d=>d.fecha===f);
+    const hs = regs.filter(d=>!AUSENCIA_TYPES.includes(d.tipoHora||"Normal")).reduce((a,d)=>a+(Number(d.horas)||0), 0);
+    const aus = regs.find(d=>AUSENCIA_TYPES.includes(d.tipoHora||""));
+    const dt = new Date(f+"T12:00:00");
+    return `<li class="${f===hoy ? "hoy" : ""}"><span>${DIAS_CORTOS[dt.getDay()]} ${dt.getDate()}</span><b>${aus ? escH(aus.tipoHora) : hs ? fmtN(hs)+" h" : "—"}</b></li>`;
+  }).join("");
+  const totalSemana = myEntries.filter(d=>dias.includes(d.fecha) && !AUSENCIA_TYPES.includes(d.tipoHora||"Normal")).reduce((a,d)=>a+(Number(d.horas)||0), 0);
+  return `<aside class="card reside">
+      <h4 class="cbh" style="margin-top:0">Hoy · ${fmtN(horasHoy)} h</h4>
+      ${deHoy.length ? `<ul class="rlist">${deHoy.map(d=>`<li><span>${escH(proyectoCodigo(d.proyecto) || "Sin proyecto")} · ${escH(d.actividad||d.tipoHora||"")}</span><b>${fmtN(d.horas)} h</b></li>`).join("")}</ul>`
+        : `<div class="hint">Todavía no hay registros hoy.</div>`}
+      <h4 class="cbh">Esta semana · ${fmtN(totalSemana)} h</h4>
+      <ul class="rlist semana">${filasSemana}</ul>
+    </aside>`;
+}
 // Tabla 'Mis actividades' del ingeniero seleccionado, con botones Editar y Eliminar.
 function renderMyTable(){
   if(!myEntries.length) return `<div class="empty">Sin registros este mes.</div>`;
@@ -1241,7 +1296,7 @@ function renderResumen(){
   }).join("");
   return `
   ${isOwner ? renderCierre() : ""}
-  <div class="card">${cards || '<div class="empty">Sin ingenieros configurados.</div>'}</div>
+  ${cards ? `<div class="sumgrid">${cards}</div>` : '<div class="card"><div class="empty">Sin ingenieros configurados.</div></div>'}
   <div class="msg ${formMsg?formMsgType:""}" id="msgbox2" style="margin-top:-6px">${escH(formMsg)}</div>`;
 }
 
@@ -1527,7 +1582,7 @@ async function ejecutarAccion(act, ds){
   if(act === "confirm-rename"){ await doRenameEngineer(Number(ds.i)); return; }
 
   if(act === "proj-open"){
-    if(projSel !== ds.id){ projSel = ds.id; editingOrden = null; editingViaje = null; pendingConfirm = null; formMsg = ""; const p = projectsList.find(x=>x.id===ds.id); if(p) loadProjHoras(p); }
+    if(projSel !== ds.id){ projSel = ds.id; editingOrden = null; editingViaje = null; editandoDatos = null; pendingConfirm = null; formMsg = ""; const p = projectsList.find(x=>x.id===ds.id); if(p) loadProjHoras(p); }
     render();
     const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
     return;
@@ -1560,12 +1615,14 @@ async function ejecutarAccion(act, ds){
   if(act === "ask-del-gasto"){ pendingConfirm = {type:"deleteGasto", key: ds.id}; render(); return; }
   if(act === "confirm-del-gasto"){ await deleteGasto(ds.id); return; }
   if(act === "inf-consumo"){ await loadConsumoProyectos(true); return; }
-  if(act === "inf-proj"){ view = "proyectos"; projSel = ds.id; editingOrden = null; editingViaje = null; pendingConfirm = null; formMsg = ""; render(); const pr = projectsList.find(x=>x.id===ds.id); if(pr && !projHoras[pr.id]) loadProjHoras(pr); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
-  if(act === "proj-new"){ projSel = "__new__"; editingOrden = null; editingViaje = null; pendingConfirm = null; formMsg = ""; render(); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
-  if(act === "proj-close"){ projSel = ""; editingOrden = null; editingViaje = null; gestEdit = null; pendingConfirm = null; render(); return; }
+  if(act === "inf-proj"){ view = "proyectos"; projSel = ds.id; editingOrden = null; editingViaje = null; editandoDatos = null; pendingConfirm = null; formMsg = ""; render(); const pr = projectsList.find(x=>x.id===ds.id); if(pr && !projHoras[pr.id]) loadProjHoras(pr); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if(act === "proj-new"){ projSel = "__new__"; editingOrden = null; editingViaje = null; editandoDatos = null; pendingConfirm = null; formMsg = ""; render(); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if(act === "proj-close"){ projSel = ""; editingOrden = null; editingViaje = null; editandoDatos = null; gestEdit = null; pendingConfirm = null; render(); return; }
   if(act === "proj-informe"){ await downloadInformeProyecto(ds.proj, ds.dinero==="1"); return; }
   if(act === "mis-horas"){ misHoras = null; await loadMisHoras(); return; }
   if(act === "proj-save"){ await saveProject(); return; }
+  if(act === "proj-edit-datos"){ editandoDatos = projSel; pendingConfirm = null; render(); const el = document.getElementById("pf_cliente") || document.getElementById("pf_nombre"); if(el) el.focus(); return; }
+  if(act === "proj-cancel-datos"){ editandoDatos = null; descartarEscrito = true; render(); return; }
   if(act === "ask-del-proj"){ pendingConfirm = {type:"deleteProj", key: ds.id}; render(); return; }
   if(act === "confirm-del-proj"){ await deleteProject(ds.id); return; }
   if(act === "proj-horas"){ const p = projectsList.find(x=>x.id===ds.id); if(p){ projHoras[p.id] = {loading:true}; render(); await loadProjHoras(p); } return; }
@@ -1949,7 +2006,10 @@ function renderProjDetalle(){
     </div>
     <label>Equipo asignado <span class="hint">(además del líder)</span></label>
     <div class="chips">${engineerNames().concat((p.equipo||[]).filter(n=>!engineerNames().includes(n))).map(n=>`<label class="chip" data-eq="${escH(n)}" ${n===p.lider?'style="display:none"':""}><input type="checkbox" class="pf_eq" value="${escH(n)}" ${(p.equipo||[]).includes(n)?"checked":""}> ${escH(n)}</label>`).join("") || `<span class="hint">No hay ingenieros en el Equipo.</span>`}</div>
-    <button class="primary" data-act="proj-save" style="margin-top:18px">${isNew?"Crear proyecto":"Guardar cambios"}</button>`;
+    <div style="display:flex;gap:8px;margin-top:18px">
+      <button class="primary" data-act="proj-save" style="margin-top:0;flex:1">${isNew?"Crear proyecto":"Guardar cambios"}</button>
+      ${isNew ? "" : `<button class="secondary" data-act="proj-cancel-datos" style="flex:1">Cancelar</button>`}
+    </div>`;
   // Eliminar va al final de la ficha, lejos de "Guardar cambios".
   const borrar = isNew || !isOwner ? "" : `<div class="zonaborrar">${confirmingDel
         ? `<span class="confirmrow">¿Eliminar ${escH(p.codigo)}? Las horas registradas no se borran. <button class="tiny bad" data-act="confirm-del-proj" data-id="${escH(p.id)}">Sí, eliminar</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
@@ -1963,13 +2023,31 @@ function renderProjDetalle(){
     ${!isNew && p.duplicado ? `<div class="palert bad">Este código está repetido en la base anterior con otro cliente. Revisa las notas.</div>` : ""}
     ${!isNew && !conLineaBase(p) ? `<div class="hint" style="margin-bottom:8px">Sin línea base: este proyecto no entra en alertas ni indicadores${p.lineaBase==="no" ? " (marcado a mano)" : ` (empezó antes del ${LINEA_BASE_CORTE} o viene de la base anterior)`}. Se cambia en el campo "Línea base".</div>` : ""}
     ${isNew ? "" : resumenFicha(p)}
-    ${isOwner ? form + (isNew ? "" : renderOrdenes(p))
-      : `<div class="hint" style="margin-bottom:6px">Solo consulta: los datos del proyecto los modifica un administrador.</div><div class="ro">${form}${renderOrdenes(p)}</div>`}
+    ${isOwner ? (isNew || editandoDatos===p.id ? form : datosLectura(p, true)) + (isNew ? "" : renderOrdenes(p))
+      : `${datosLectura(p, false)}<div class="ro">${renderOrdenes(p)}</div>`}
     ${isNew ? "" : renderSeccionesProyecto(p)}
     ${borrar}
   </div>`;
 }
 
+// Datos del proyecto en modo lectura (la ficha abre así); "Editar datos" abre el formulario.
+function datosLectura(p, conBoton){
+  const ords = ordenesVigentes(p), diasOrd = ords.reduce((a,o)=>a+(Number(o.dias)||0), 0);
+  const doc = esContrato(p) ? (String(p.documento||"").trim() ? docLabel(p) : "Contrato (sin número)")
+    : ords.length ? `${pl(ords.length,"OC/OS","OC/OS")} en Órdenes` : String(p.documento||"").trim() ? docLabel(p) : "OC/OS en Órdenes";
+  const pres = diasOrd > 0 ? `Por órdenes: ${fmtN(diasOrd)} días` : Number(p.presupuestoValor) > 0 ? `${fmtN(p.presupuestoValor)} ${p.presupuestoUnidad==="d" ? "días" : "h"}` : "Sin presupuesto";
+  const lb = p.lineaBase==="si" ? "Sí" : p.lineaBase==="no" ? "No" : `Automático: ${lineaBaseAuto(p) ? "sí" : "no"}`;
+  const equipo = (p.equipo||[]).filter(n=>n!==p.lider);
+  const items = [["Tipo", tipoProy(p)], ["Número", p.codigo], ["Clase de trabajo", p.clase || "Sin clasificar"],
+    ["Año", p.anio || "—"], ["Nombre corto", p.nombre || "—"], ["Documento", doc],
+    ["Presupuesto", pres], ["Fechas", `${p.fechaInicio || "sin inicio"} → ${p.fechaFin || "sin fin"}`], ["Línea base", lb],
+    ["Equipo", equipo.length ? equipo.join(", ") : "Solo el líder"]];
+  return `<div class="dlect">
+      <div class="dlect-top"><h4 class="fgrupo">Datos del proyecto</h4>${conBoton ? `<button class="secondary" data-act="proj-edit-datos" style="width:auto;margin:0">Editar datos</button>` : ""}</div>
+      <div class="dlect-grid">${items.map(([k,v])=>`<div><span>${k}</span><b>${escH(String(v))}</b></div>`).join("")}</div>
+      ${p.objeto ? `<div class="dlect-obj"><span>Objeto</span><div>${escH(p.objeto)}</div></div>` : ""}
+    </div>`;
+}
 // Resumen arriba de la ficha: estado, líder, consumo, margen (si lo puede ver), órdenes abiertas y fin del contrato.
 function resumenFicha(p){
   const est = estadoProy(p), items = [];
@@ -3035,22 +3113,6 @@ function renderInformes(){
   const nBad = lista.filter(x=>x.c && x.c.nivel==="bad").length, nWarn = lista.filter(x=>x.c && x.c.nivel==="warn").length;
   return `
   <div class="card">
-    <div class="admin-note">Informes e indicadores del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>). El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
-    <h4 class="cbh" style="margin-top:0">Descargas</h4>
-    <div class="infgrid">
-      <button class="secondary" id="btn_download_word">${icono("doc")}Informe mensual de gestión (Word)</button>
-      <button class="secondary" id="btn_download_xlsx">${icono("tabla")}Actividades del mes por ingeniero (Excel)</button>
-      ${puede("informes.comp") ? `<button class="secondary" id="btn_cb_word">${icono("doc")}Compensatorios y bonos (Word)</button>` : ""}
-    </div>
-    <div class="msg ${formMsg?formMsgType:""}" id="msgbox4" style="margin-top:10px">${escH(formMsg)}</div>
-  </div>
-  ${authEmail===PROPIETARIO ? `<div class="card">
-    <h4 class="cbh" style="margin-top:0">Copia de seguridad <span class="hint">(solo propietario)</span></h4>
-    <div class="hint" style="margin-bottom:8px">Descarga toda la base de datos en un archivo (registros, proyectos, equipo, compensatorios, costos, gastos, rentabilidad y usuarios). Solo lee: no cambia nada. Guárdalo en un lugar privado: contiene salarios y datos de la empresa. Las contraseñas no se incluyen (las guarda Firebase).</div>
-    <button class="secondary" id="btn_backup">${icono("copia")}Descargar copia de seguridad</button>
-  </div>` : ""}
-
-  <div class="card">
     <h4 class="cbh" style="margin-top:0">Utilización del equipo · ${monthLabel(selectedMonth)}</h4>
     <div class="kpis">
       <div class="kpi"><div class="kpi-l">Utilización del área</div><div class="kpi-v">${pct(u.pct)}</div></div>
@@ -3075,7 +3137,22 @@ function renderInformes(){
     ${sinPres.length && lista.length ? `<div class="hint" style="margin-top:8px">Proyectos activos sin presupuesto: ${sinPres.map(p=>escH(p.codigo)).join(", ")}.</div>` : ""}
   </div>
   ${puede("costos.ver") ? renderInfRentab() : ""}
-  ${puede("gestion.ver") ? renderInfBaseCotizar() : ""}`;
+  ${puede("gestion.ver") ? renderInfBaseCotizar() : ""}
+  <div class="card">
+    <h4 class="cbh" style="margin-top:0">Descargas</h4>
+    <div class="hint" style="margin-bottom:8px">Informes del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>). El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
+    <div class="infgrid">
+      <button class="secondary" id="btn_download_word">${icono("doc")}Informe mensual de gestión (Word)</button>
+      <button class="secondary" id="btn_download_xlsx">${icono("tabla")}Actividades del mes por ingeniero (Excel)</button>
+      ${puede("informes.comp") ? `<button class="secondary" id="btn_cb_word">${icono("doc")}Compensatorios y bonos (Word)</button>` : ""}
+    </div>
+    <div class="msg ${formMsg?formMsgType:""}" id="msgbox4" style="margin-top:10px">${escH(formMsg)}</div>
+  </div>
+  ${authEmail===PROPIETARIO ? `<div class="card">
+    <h4 class="cbh" style="margin-top:0">Copia de seguridad <span class="hint">(solo propietario)</span></h4>
+    <div class="hint" style="margin-bottom:8px">Descarga toda la base de datos en un archivo (registros, proyectos, equipo, compensatorios, costos, gastos, rentabilidad y usuarios). Solo lee: no cambia nada. Guárdalo en un lugar privado: contiene salarios y datos de la empresa. Las contraseñas no se incluyen (las guarda Firebase).</div>
+    <button class="secondary" id="btn_backup">${icono("copia")}Descargar copia de seguridad</button>
+  </div>` : ""}`;
 }
 // Tarjeta "Rentabilidad de proyectos" de la pestaña Informes.
 function renderInfRentab(){
@@ -3763,6 +3840,7 @@ async function saveProject(){
       const { id, ...resto } = p;
       delete f.tipo; delete f.codigo; // el tipo y el número no cambian una vez creado
       await db.doc("config_projects/"+p.id).set({ ...resto, ...f, updatedAt:new Date().toISOString() });
+      editandoDatos = null;
       showMsg("Cambios guardados.", "ok");
     }
   }catch(err){ showMsg("No se pudo guardar: " + (err.message||err.code), "bad"); }
