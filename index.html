@@ -200,6 +200,9 @@ body{
 }
 /* Contenedor central y títulos. */
 .wrap{max-width:900px;margin:0 auto;padding:20px 16px 48px}
+/* Pantallas grandes: más ancho para que las tablas no partan textos. */
+@media(min-width:1200px){ .wrap{max-width:1160px} }
+@media(min-width:1600px){ .wrap{max-width:1320px} }
 h1{font-size:28px;font-weight:700;letter-spacing:-0.015em;color:var(--text);margin:4px 0 2px}
 .sub{color:var(--sub);font-size:14px;margin-bottom:18px;letter-spacing:-0.005em}
 
@@ -220,7 +223,7 @@ h1{font-size:28px;font-weight:700;letter-spacing:-0.015em;color:var(--text);marg
 .menuwrap{position:relative}
 .menubtn{font-size:15px;line-height:1.1;white-space:nowrap}
 .menu-pop{
-  position:absolute;top:calc(100% + 8px);left:0;min-width:220px;padding:6px;z-index:30;
+  position:absolute;top:calc(100% + 8px);right:0;min-width:240px;max-width:calc(100vw - 32px);padding:6px;z-index:30;
   background:var(--menu-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
   border:1px solid var(--glass-border);border-radius:var(--radius-md);box-shadow:0 12px 32px rgba(0,0,0,0.18);
 }
@@ -257,11 +260,22 @@ h1{font-size:28px;font-weight:700;letter-spacing:-0.015em;color:var(--text);marg
 @media(prefers-color-scheme:dark){ .nexo{--nxa:#4f8df0;--nxb:#3aa5f2;--nxc:#35cbf7;--nxh:#0b1220} }
 .loginlogo{text-align:center;margin:6px 0 4px}
 /* Encabezado: Nexo a la izquierda, Process Solutions a la derecha */
-.brandbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 4px}
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 4px;position:relative;z-index:25}
+.brandright{display:flex;align-items:center;gap:14px;min-width:0}
+.avatar{width:38px;height:38px;border-radius:50%;flex:none;padding:0;margin:0;border:1px solid var(--glass-border);background:var(--fill);
+  color:var(--primary);font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.avatar[aria-expanded="true"]{background:var(--primary);color:#fff}
+.cuenta .menu-pop{min-width:290px}
+.cuenta-quien{padding:10px 14px 8px;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text);min-width:0}
+.cuenta-quien b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cuenta-quien span{color:var(--sub);font-size:12px}
+.cuenta-sep{height:1px;background:var(--border);margin:4px 6px}
+button.menu-item{display:block;width:100%;text-align:left;background:none;border:0;margin:0;font:inherit;font-size:14px;font-weight:600}
+.menu-item.salir{color:var(--bad)}
 /* Logo de Process Solutions en vector (sin fondo). En modo oscuro el texto pasa a claro para que se lea. */
 .pslogo{height:42px;width:auto;flex:none}
 @media(prefers-color-scheme:dark){ .pslogo{--ps0:#4f8df0;--ps1:#4f8df0;--ps2:#479af1;--ps3:#3fa7f3;--ps4:#38b3f4;--ps5:#33c0f6;--ps6:#35cbf7;--ps-texto:#6fa4f3;--ps-nube:#2a5fc0} }
-@media(max-width:480px){ .nexo svg{width:32px;height:32px} .nexo .nexo-wm{font-size:24px} .pslogo{height:32px} }
+@media(max-width:480px){ .nexo svg{width:32px;height:32px} .nexo .nexo-wm{font-size:24px} .pslogo{height:30px} .brandright{gap:10px} .avatar{width:34px;height:34px;font-size:13px} }
 .logintitle{text-align:center;margin:4px 0 2px;font-size:20px}
 .loginlinks{text-align:center;margin-top:14px;font-size:13px}
 .loginlinks a{color:var(--primary);cursor:pointer;font-weight:600}
@@ -272,7 +286,8 @@ h1{font-size:28px;font-weight:700;letter-spacing:-0.015em;color:var(--text);marg
 .accrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .accrow input{padding:8px 10px;font-size:14px}
 /* Formularios: etiquetas, campos y filas de dos columnas (en celular pasan a una). */
-label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:14px 0 6px;letter-spacing:-0.005em}
+label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:18px 0 6px;letter-spacing:-0.005em}
+label.chip{margin:0}
 label:first-child{margin-top:0}
 select,input,textarea{
   width:100%;max-width:100%;padding:11px 12px;border-radius:var(--radius-sm);border:1px solid transparent;
@@ -290,6 +305,11 @@ select:focus,input:focus,textarea:focus{
 textarea{resize:vertical;min-height:54px;line-height:1.45}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}
 .row2>div{min-width:0}
+/* La fila de dos columnas deja el mismo aire arriba que una etiqueta suelta (sus etiquetas van pegadas a su campo). */
+.row2{margin-top:18px}
+.row2:first-child{margin-top:0}
+.row2 + div:not(.row2) > label:first-child{margin-top:18px}
+@media(max-width:560px){.row2>div+div>label:first-child{margin-top:6px}}
 @media(max-width:560px){.row2{grid-template-columns:1fr}.monthbox{margin-left:0;width:100%}.monthbox input{max-width:none;width:auto;flex:1}.toolbar .tiny{margin-left:auto}}
 
 /* Botones: primary (azul, principal), secondary (gris), tiny (pequeños de las tablas). */
@@ -323,7 +343,13 @@ button.tiny.ok{color:var(--ok);background:var(--okbg)}
 .hint{font-size:12px;color:var(--sub);margin-top:4px;line-height:1.4}
 
 /* Tablas. */
-table{width:100%;border-collapse:collapse;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th.num,td.num{text-align:right;white-space:nowrap}
+th.nw,td.nw,.badge{white-space:nowrap}
+td.num .hint,td.nw .hint{white-space:nowrap}
+.cbfold:first-child{border-top:0;margin-top:0;padding-top:0}
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
+.infgrid button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 th,td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 th{color:var(--sub);font-size:12px;font-weight:600}
 tr:last-child td{border-bottom:none}
@@ -398,6 +424,15 @@ tr:last-child td{border-bottom:none}
 .cbfold summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--primary)}
 .cbfold-body{margin-top:10px}
 #act_hint{margin-top:4px} #act_hint.act-otro{color:var(--warn);font-weight:600}
+/* Ficha del proyecto: resumen, grupos de datos y zona de borrado */
+.fresumen{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 14px;margin:4px 0 6px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.fresumen > div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.fresumen span{font-size:12px;color:var(--sub)}
+.fresumen b{font-size:14px;font-weight:600;white-space:nowrap}
+h4.fgrupo{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--border);font-size:14px;font-weight:700;color:var(--text)}
+h4.fgrupo + .row2, h4.fgrupo + label{margin-top:10px}
+.fresumen + h4.fgrupo, h4.fgrupo:first-child{border-top:0;padding-top:0;margin-top:18px}
+.zonaborrar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sem{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sub);opacity:.35}
 .sem.ok{background:var(--ok);opacity:1} .sem.warn{background:var(--warn);opacity:1} .sem.bad{background:var(--bad);opacity:1}
@@ -422,10 +457,22 @@ tr.prow.psel td{background:var(--accent)}
 .palert.warn{background:var(--warnbg)}
 .palert.info{background:var(--accent)}
 .palert a{color:var(--primary);cursor:pointer;font-weight:600;text-decoration:underline}
+/* Proyectos: avisos en una lista compacta (un punto de color por aviso) */
+.atencion{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;margin:4px 0 14px}
+.atencion-t{font-size:13px;font-weight:700;margin-bottom:4px}
+.atencion ul{list-style:none;margin:0;padding:0}
+.atencion li{display:flex;gap:10px;align-items:baseline;font-size:13px;line-height:1.5;padding:5px 0}
+.atencion li + li{border-top:1px solid var(--border)}
+.atencion .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--primary);transform:translateY(-1px)}
+.atencion li.bad .dot{background:var(--bad)} .atencion li.warn .dot{background:var(--warn)}
+.atencion a{color:var(--primary);cursor:pointer;font-weight:600;text-decoration:underline}
+details.ayuda{margin:0 0 10px;font-size:13px}
+details.ayuda summary{cursor:pointer;color:var(--primary);font-weight:600;list-style-position:inside}
+details.ayuda .hint{margin-top:6px;line-height:1.5}
 .ordenform{background:var(--fill);border-radius:var(--radius-md);padding:12px;margin-top:10px}
 .orden_estado{padding:6px 8px;font-size:13px}
 /* Informes y consumo de horas: botones de descarga, barra de consumo del proyecto */
-.infgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.infgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
 .infgrid button{width:100%}
 .pcons{background:var(--fill);border-radius:var(--radius-md);padding:12px;margin-bottom:10px}
 .pcons-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;margin-bottom:8px}
@@ -455,6 +502,7 @@ tr.prow.psel td{background:var(--accent)}
     padding:7px 0;border-bottom:1px solid var(--border);text-align:right;
   }
   .scroll-x td:last-child{border-bottom:none;justify-content:flex-end}
+  .scroll-x td.nw .hint, .scroll-x td.num .hint{white-space:normal}
   .scroll-x td::before{
     content:attr(data-label);flex:0 0 auto;text-align:left;color:var(--sub);
     font-size:12px;font-weight:600;padding-right:10px;
@@ -822,13 +870,21 @@ function proyectoCategoria(proyectoStr){
   return "Otro";
 }
 
-// Botón ☰ con su menú desplegable (páginas secundarias según los roles). Si la página actual está en el menú,
-// el botón muestra su nombre y queda resaltado para saber dónde se está.
-function renderMenuBtn(menu){
-  const actual = menu.find(([v])=>v===view);
-  return `<div class="menuwrap">
-      <div class="tab menubtn ${actual?"active":""}" id="btn_menu" role="button" aria-label="Más secciones" aria-expanded="${menuOpen}">☰${actual ? " "+actual[1] : ""}</div>
-      ${menuOpen ? `<div class="menu-pop" role="menu">${menu.map(([v,l])=>`<div class="menu-item ${view===v?"active":""}" role="menuitem" data-tab="${v}">${l}</div>`).join("")}</div>` : ""}
+// Botón de cuenta (iniciales) en el encabezado: al abrirlo muestra quién inició sesión, las secciones que no caben en
+// la barra de pestañas (según los roles) y "Cerrar sesión".
+function iniciales(correo){
+  const partes = String(correo||"").split("@")[0].split(/[._-]+/).filter(Boolean);
+  return ((partes[0]||"?")[0] + (partes[1] ? partes[1][0] : "")).toUpperCase();
+}
+function renderCuenta(menu){
+  return `<div class="menuwrap cuenta">
+      <button class="avatar" id="btn_menu" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="Tu cuenta${menu.length ? " y más secciones" : ""}" title="${escH(authEmail)}">${escH(iniciales(authEmail))}</button>
+      ${menuOpen ? `<div class="menu-pop" role="menu">
+        <div class="cuenta-quien"><b>${escH(authEmail)}</b>${etiquetaRoles() ? `<span>${escH(etiquetaRoles())}</span>` : ""}</div>
+        ${menu.length ? `<div class="cuenta-sep"></div>${menu.map(([v,l])=>`<div class="menu-item ${view===v?"active":""}" role="menuitem" tabindex="0" data-tab="${v}">${l}</div>`).join("")}` : ""}
+        <div class="cuenta-sep"></div>
+        <button class="menu-item salir" id="btn_logout" role="menuitem">Cerrar sesión</button>
+      </div>` : ""}
     </div>`;
 }
 // ---------- 4. PANTALLAS ----------
@@ -914,6 +970,7 @@ function render(){
   restaurarEscrito(escrito);
   pistaActividad();
   accesibilidad();
+  alinearTablas();
 }
 function renderPantalla(){
   // Sin sesión (o mientras se verifica) solo se muestra la pantalla de inicio; nada de la app.
@@ -924,18 +981,15 @@ function renderPantalla(){
   const ro = soloLectura(view);
   // Arma todo el HTML de la pantalla de una vez y lo reemplaza.
   app.innerHTML = `
-    <div class="brandbar"><h1 style="margin:0" aria-label="Nexo">${nexoLogo(false)}</h1>${LOGO_PROCESS_SVG}</div>
+    <div class="brandbar"><h1 style="margin:0" aria-label="Nexo">${nexoLogo(false)}</h1><div class="brandright">${LOGO_PROCESS_SVG}${renderCuenta(menu)}</div></div>
     <div class="sub">Gestión de proyectos e ingeniería</div>
     ${limitesAlcanzados.size ? `<div class="msg bad" style="display:block"><b>Aviso:</b> hay más datos de los que la app alcanza a leer de una vez, así que algunos totales pueden estar incompletos: ${escH([...limitesAlcanzados].join("; "))}. Avisa al administrador de la app.</div>` : ""}
     ${globalError ? `<div class="msg bad" style="display:block">${escH(globalError)} <button class="tiny" id="btn_dismiss_error" style="margin-left:8px">Cerrar</button></div>` : ""}
     <div class="tabs">
-      ${menu.length ? renderMenuBtn(menu) : ""}
       ${barra.map(([v,l])=>`<div class="tab ${view===v?'active':''}" data-tab="${v}">${l}</div>`).join("\n      ")}
+      ${menu.some(([v])=>v===view) ? `<div class="tab active" data-tab="${view}">${menu.find(([v])=>v===view)[1]}</div>` : ""}
     </div>
-    <div class="toolbar">
-      ${(view==='form'||view==='resumen'||view==='compensatorios'||view==='bonos'||view==='informes') ? `<div class="monthbox"><label style="margin:0">Mes:</label><input type="month" id="month_sel" value="${selectedMonth}"></div>` : ""}
-      <span class="sesion"><span class="hint" title="Sesión iniciada">${escH(authEmail)}${etiquetaRoles() ? " · "+escH(etiquetaRoles()) : ""}</span><button class="tiny" id="btn_logout">Cerrar sesión</button></span>
-    </div>
+    ${(view==='form'||view==='resumen'||view==='compensatorios'||view==='bonos'||view==='informes') ? `<div class="toolbar"><div class="monthbox"><label style="margin:0">Mes:</label><input type="month" id="month_sel" value="${selectedMonth}"></div></div>` : ""}
     ${ro ? `<div class="ronote">Solo consulta: tu usuario puede ver esta página pero no modificarla.</div><div class="ro">` : ""}
     ${view==='form' ? renderForm() : view==='resumen' ? renderResumen() : view==='equipo' ? renderEquipo() : view==='compensatorios' ? renderCompensatorios() : view==='bonos' ? renderBonos() : view==='informes' ? renderInformes() : view==='costos' ? renderCostos() : view==='usuarios' ? renderUsuarios() : view==='historial' ? renderHistorial() : view==='misproyectos' ? renderMisProyectos() : renderProyectos()}
     ${ro ? `</div>` : ""}
@@ -945,6 +999,21 @@ function renderPantalla(){
   wireEvents();
 }
 
+// Tablas: columnas de cifras alineadas a la derecha y columnas de fechas o cifras sin partir en dos renglones.
+const COLS_NUM = new Set(["Horas","Extra","Registros","Total","Presupuesto","Consumido","Disponible","Valor","Costo","Margen","%","Facturables",
+  "No facturables","Utilización","Horas extra","Saldo","Pagado","Pendiente","Días","Monto","Bono"]);
+const COLS_NW = new Set(["Fecha","Desde","Hasta","Fin","Programada","Año","Código","Consumo","Vendido","Estado","Tipo","Mi rol","Semáforo"]);
+function alinearTablas(){
+  document.querySelectorAll("table").forEach(t=>{
+    const cab = [...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());
+    if(!cab.length) return;
+    t.querySelectorAll("thead th").forEach((th,i)=>{ if(COLS_NUM.has(cab[i])) th.classList.add("num"); else if(COLS_NW.has(cab[i])) th.classList.add("nw"); });
+    t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{
+      const k = td.getAttribute("data-label") || cab[i];
+      if(COLS_NUM.has(k)) td.classList.add("num"); else if(COLS_NW.has(k)) td.classList.add("nw");
+    }));
+  });
+}
 // Ejemplos de la actividad elegida, debajo del selector. Con "Otro" se ve como aviso.
 function pistaActividad(){
   const sel = document.getElementById("f_actividad"), el = document.getElementById("act_hint");
@@ -1008,7 +1077,7 @@ function renderForm(){
       <textarea id="f_obs" maxlength="1000" placeholder="${AUSENCIA_TYPES.includes(selectedTipoHora) ? "Ej: vacaciones programadas, cita médica, etc." : "Dejar vacío si no hay bloqueos. No repitas aquí lo que ya pusiste en Detalle."}"></textarea>
       <button type="submit" class="primary">${editingId ? "Guardar cambios" : "Guardar registro"}</button>
       ${editingId ? `<button type="button" class="secondary" id="btn_cancel_edit" style="width:100%;margin-top:8px">Cancelar edición</button>` : ""}
-      <div class="msg ${formMsgType}" id="msgbox">${escH(formMsg)}</div>
+      <div class="msg ${formMsg?formMsgType:""}" id="msgbox">${escH(formMsg)}</div>
     </form>
   </div>
   <div class="card">
@@ -1022,7 +1091,7 @@ function renderMyTable(){
   if(!myEntries.length) return `<div class="empty">Sin registros este mes.</div>`;
   const rows = myEntries.map(d=>{
     const confirming = pendingConfirm && pendingConfirm.type==="activity" && pendingConfirm.key===d._id;
-    const delCell = bloqueadoPorCierre(d.fecha) ? `<span class="hint" title="Periodo cerrado">🔒 Cerrado</span>` : confirming
+    const delCell = bloqueadoPorCierre(d.fecha) ? `<span class="hint" title="Periodo cerrado">${icono("candado")}Cerrado</span>` : confirming
       ? `<span class="confirmrow">¿Seguro? <button class="tiny bad" data-act="confirm-del-activity" data-id="${escH(d._id)}">Sí</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
       : `<button class="tiny" data-act="edit-activity" data-id="${escH(d._id)}">Editar</button> <button class="del" data-act="ask-del-activity" data-id="${escH(d._id)}">Eliminar</button>`;
     const isEditing = editingId === d._id;
@@ -1141,7 +1210,7 @@ function renderResumen(){
           <div class="spct" style="color:${color}">${avg!==null?avg+"%":"—"}</div>
           <div class="smeta" style="color:${color}">${estado}</div>
           <div class="smeta">${e.openCount>0 ? `${e.openCount} en curso` : "sin tareas abiertas"}</div>
-          ${e.completedCount>0 ? `<div class="smeta" style="color:var(--ok)">✓ ${e.completedCount} completada(s)</div>` : ""}
+          ${e.completedCount>0 ? `<div class="smeta" style="color:var(--ok)">✓ ${pl(e.completedCount,"completada","completadas")}</div>` : ""}
         </div>
       </div>
       ${e.taskList.length ? `<div class="tasklist">${e.taskList.map(t=>
@@ -1220,7 +1289,7 @@ function wireEvents(){
     t.onclick = ()=>{ view = t.dataset.tab; menuOpen = false; pendingConfirm = null; formMsg = ""; usrEdit = null; costosBorrador = {}; if(view==="historial") cargarHistorial(); else render(); if(view==="proyectos" || view==="informes") loadConsumoProyectos(); if(view==="misproyectos") loadMisHoras(); };
   });
   const btnMenu = document.getElementById("btn_menu");
-  if(btnMenu) btnMenu.onclick = (e)=>{ e.stopPropagation(); menuOpen = !menuOpen; render(); };
+  if(btnMenu) btnMenu.onclick = (e)=>{ e.stopPropagation(); menuOpen = !menuOpen; render(); if(menuOpen){ const pr = document.querySelector(".menu-pop .menu-item"); if(pr) pr.focus(); } };
   const btnDismissError = document.getElementById("btn_dismiss_error");
   if(btnDismissError) btnDismissError.onclick = ()=>{ globalError = ""; render(); };
   const btnLogout = document.getElementById("btn_logout");
@@ -1346,7 +1415,7 @@ function wireEvents(){
     const q = projBusca.trim().toLowerCase();
     let n = 0;
     document.querySelectorAll("tr.prow").forEach(tr=>{ const ok = !q || tr.dataset.search.includes(q); tr.style.display = ok ? "" : "none"; if(ok) n++; });
-    const c = document.getElementById("proj_count"); if(c) c.textContent = `${n} proyecto(s)`;
+    const c = document.getElementById("proj_count"); if(c) c.textContent = pl(n,"proyecto","proyectos");
   };
   const projFEst = document.getElementById("proj_f_estado");
   if(projFEst) projFEst.onchange = (e)=>{ projFiltroEstado = e.target.value; render(); };
@@ -1755,7 +1824,7 @@ function renderProyectos(){
     return `<tr class="prow ${p.id===projSel?"psel":""}" data-act="proj-open" data-id="${escH(p.id)}" data-search="${escH(search)}" ${q && !search.includes(q) ? 'style="display:none"' : ""}>
       <td data-label="Código"><b>${escH(p.codigo)}</b>${p.duplicado?` <span class="badge b-bloq" title="Código repetido en la base anterior">dup</span>`:""}</td>
       <td data-label="Cliente">${escH(p.cliente||"—")}</td>
-      <td data-label="Nombre">${escH(p.nombre||"—")}${p.lider?`<div class="hint">Líder: ${escH(p.lider)}</div>`:""}${oa?`<div class="hint" style="color:var(--primary)">${oa} orden(es) abierta(s)</div>`:""}${vence!=null && vence<=DIAS_AVISO_VENCIMIENTO?`<div class="hint" style="color:var(--bad)">${vence<0?"Venció":"Vence en "+vence+" días"}</div>`:""}</td>
+      <td data-label="Nombre">${escH(p.nombre||"—")}${p.lider?`<div class="hint">Líder: ${escH(p.lider)}</div>`:""}${oa?`<div class="hint" style="color:var(--primary)">${pl(oa,"orden abierta","órdenes abiertas")}</div>`:""}${vence!=null && vence<=DIAS_AVISO_VENCIMIENTO?`<div class="hint" style="color:var(--bad)">${vence<0?"Venció":"Vence en "+vence+" días"}</div>`:""}</td>
       <td data-label="Estado"><span class="badge ${ESTADO_PROY_BADGE[est]||"b-curso"}">${escH(est)}</span></td>
       ${verHoras ? `<td data-label="Consumo">${!presupuestoHoras(p) && !esContratoOrdenes(p) ? "—" : !conLineaBase(p) ? `<span class="hint">Sin línea base</span>` : consumoBadge(p)}</td>` : ""}
       <td data-label="OC / OS">${escH(docLabel(p))}</td>
@@ -1781,21 +1850,21 @@ function renderProyectos(){
   if(ag.riesgos.length) alertas.push(`<div class="palert bad"><b>Riesgos y problemas abiertos de impacto alto:</b> ${ag.riesgos.map(({g,codigo})=>`<a data-act="proj-open" data-id="${escH(g.proyId)}">${escH(codigo)}</a> ${escH(String(g.descripcion||"").slice(0,60))}`).join(" · ")}</div>`);
   if(ag.cambios.length) alertas.push(`<div class="palert warn"><b>Cambios de alcance pendientes de cobrar:</b> ${ag.cambios.map(({g,codigo})=>`<a data-act="proj-open" data-id="${escH(g.proyId)}">${escH(codigo)}</a>${g.horas ? ` (+${fmtN(g.horas)} h)` : ""}`).join(" · ")}</div>`);
   if(pendPago.length) alertas.push(`<div class="palert warn"><b>Pendientes de pago:</b> ${pendPago.map(p=>`<a data-act="proj-open" data-id="${escH(p.id)}">${escH(p.codigo)} ${escH(p.cliente||"")}</a>`).join(" · ")}</div>`);
-  if(nOrdAb) alertas.push(`<div class="palert info"><b>${nOrdAb} orden(es) abierta(s)</b> en contratos vigentes.</div>`);
+  if(nOrdAb) alertas.push(`<div class="palert info"><b>${pl(nOrdAb,"orden abierta","órdenes abiertas")}</b> en contratos vigentes.</div>`);
 
   const detalle = projSel ? renderProjDetalle() : "";
   return `${detalle}
   ${renderTablero()}
   <div class="card">
-    <div class="admin-note">Registro de proyectos y servicios. La numeración es automática por tipo: <b>3xxx</b> Proyectos · <b>20xx</b> Servicios · <b>0xxx</b> Internos (capacitaciones y demos). Los ingenieros solo ven en su lista los proyectos <b>Por ejecutar, En ejecución, Pendientes, Bloqueados</b> y <b>Contratos vigentes</b>. Toca un proyecto para ver su detalle, sus órdenes y las horas registradas.</div>
-    ${alertas.join("")}
+    <details class="ayuda"><summary>¿Cómo funciona la numeración y qué ven los ingenieros?</summary><div class="hint">La numeración es automática por tipo: <b>3xxx</b> Proyectos · <b>20xx</b> Servicios · <b>0xxx</b> Internos (capacitaciones y demos). Los ingenieros solo ven en su lista los proyectos <b>Por ejecutar, En ejecución, Pendientes, Bloqueados</b> y <b>Contratos vigentes</b>. Toca un proyecto para ver su detalle, sus órdenes y las horas registradas.</div></details>
+    ${alertas.length ? `<div class="atencion"><div class="atencion-t">Requiere atención</div><ul>${alertas.map(a=>a.replace(/^<div class="palert (\w+)">/, '<li class="$1"><span class="dot" aria-hidden="true"></span><span>').replace(/<\/div>$/, '</span></li>')).join("")}</ul></div>` : ""}
     <div class="ptools">
       <input id="proj_busca" placeholder="Buscar código, cliente, nombre u OC…" value="${escH(projBusca)}">
       <select id="proj_f_estado">${estadoFiltroOpts}</select>
       <select id="proj_f_tipo">${tipoFiltroOpts}</select>
       ${isOwner ? `<button class="primary" data-act="proj-new" style="margin-top:0;width:auto">+ Nuevo proyecto</button>` : ""}
     </div>
-    <div class="hint" id="proj_count" style="margin-bottom:6px">${list.length} proyecto(s)</div>
+    <div class="hint" id="proj_count" style="margin-bottom:6px">${pl(list.length,"proyecto","proyectos")}</div>
     ${rows ? cbTable(["Código","Cliente","Nombre","Estado"].concat(verHoras ? ["Consumo"] : [], ["OC / OS","Año"]), rows) : `<div class="empty">No hay proyectos con este filtro.</div>`}
     <div class="msg ${formMsg?formMsgType:""}" id="msgbox3" style="margin-top:10px">${escH(formMsg)}</div>
   </div>`;
@@ -1810,6 +1879,7 @@ function renderProjDetalle(){
   const clientes = [...new Set(projectsList.map(x=>x.cliente).filter(Boolean))].sort();
   const confirmingDel = pendingConfirm && pendingConfirm.type==="deleteProj" && pendingConfirm.key===p.id;
   const form = `
+    <h4 class="fgrupo">Identificación</h4>
     <div class="row2">
       <div><label>Tipo</label><select id="pf_tipo" ${isNew?"":"disabled"}>${TIPOS_PROY.map(t=>`<option value="${t}" ${t===tipoProy(p)?"selected":""}>${t} (${TIPO_PROY_DESC[t]})</option>`).join("")}</select></div>
       <div><label>Número ${isNew?'<span class="hint">(automático, puedes cambiarlo)</span>':''}</label><input id="pf_codigo" value="${escH(p.codigo)}" data-auto="1" ${isNew?"":"disabled"}></div>
@@ -1824,6 +1894,7 @@ function renderProjDetalle(){
     <input id="pf_nombre" value="${escH(p.nombre||"")}" placeholder="Ej: Hocol - Computadores de flujo">
     <label>Objeto</label>
     <textarea id="pf_objeto" placeholder="Descripción completa del alcance">${escH(p.objeto||"")}</textarea>
+    <h4 class="fgrupo">Documento y presupuesto</h4>
     <div class="row2">
       <div><label>Documento</label><select id="pf_doctipo"><option value="" ${p.docTipo!=="Contrato"?"selected":""}>OC / OS (se registran en Órdenes)</option><option value="Contrato" ${p.docTipo==="Contrato"?"selected":""}>Contrato de varios años</option></select></div>
       <div id="pf_doc_wrap" ${p.docTipo==="Contrato" ? "" : 'style="display:none"'}><label>Número del contrato</label><input id="pf_documento" value="${escH(p.docTipo==="Contrato" ? (p.documento||"") : "")}" placeholder="Ej: Contrato 5400012345"></div>
@@ -1835,6 +1906,7 @@ function renderProjDetalle(){
       <div><label>Unidad</label><select id="pf_pres_u"><option value="h" ${p.presupuestoUnidad!=="d"?"selected":""}>Horas</option><option value="d" ${p.presupuestoUnidad==="d"?"selected":""}>Días (× ${MAX_HORAS} h)</option></select></div>
     </div>
     ${estadoProy(p)==="Contrato vigente" ? `<div class="hint">En contratos vigentes el presupuesto es la suma de los días de sus órdenes; este valor solo se usa si el contrato no tiene órdenes.</div>` : ""}
+    <h4 class="fgrupo">Estado, fechas y equipo</h4>
     <label>Estado</label>
     <select id="pf_estado">${ESTADOS_PROY.map(e=>`<option value="${escH(e)}" ${e===est?"selected":""}>${escH(e)} — ${escH(ESTADOS_PROY_DESC[e])}</option>`).join("")}</select>
     <div class="row2">
@@ -1850,12 +1922,11 @@ function renderProjDetalle(){
     </div>
     <label>Equipo asignado <span class="hint">(además del líder)</span></label>
     <div class="chips">${engineerNames().concat((p.equipo||[]).filter(n=>!engineerNames().includes(n))).map(n=>`<label class="chip" data-eq="${escH(n)}" ${n===p.lider?'style="display:none"':""}><input type="checkbox" class="pf_eq" value="${escH(n)}" ${(p.equipo||[]).includes(n)?"checked":""}> ${escH(n)}</label>`).join("") || `<span class="hint">No hay ingenieros en el Equipo.</span>`}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
-      <button class="primary" data-act="proj-save" style="margin-top:0;flex:1 1 160px">${isNew?"Crear proyecto":"Guardar cambios"}</button>
-      ${isNew ? "" : confirmingDel
+    <button class="primary" data-act="proj-save" style="margin-top:18px">${isNew?"Crear proyecto":"Guardar cambios"}</button>`;
+  // Eliminar va al final de la ficha, lejos de "Guardar cambios".
+  const borrar = isNew || !isOwner ? "" : `<div class="zonaborrar">${confirmingDel
         ? `<span class="confirmrow">¿Eliminar ${escH(p.codigo)}? Las horas registradas no se borran. <button class="tiny bad" data-act="confirm-del-proj" data-id="${escH(p.id)}">Sí, eliminar</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
-        : `<button class="tiny bad" data-act="ask-del-proj" data-id="${escH(p.id)}">Eliminar proyecto</button>`}
-    </div>`;
+        : `<button class="tiny bad" data-act="ask-del-proj" data-id="${escH(p.id)}">Eliminar proyecto</button><span class="hint">Las horas registradas no se borran.</span>`}</div>`;
   return `
   <div class="card" id="proj_detalle">
     <div class="cbhead">
@@ -1864,12 +1935,31 @@ function renderProjDetalle(){
     </div>
     ${!isNew && p.duplicado ? `<div class="palert bad">Este código está repetido en la base anterior con otro cliente. Revisa las notas.</div>` : ""}
     ${!isNew && !conLineaBase(p) ? `<div class="hint" style="margin-bottom:8px">Sin línea base: este proyecto no entra en alertas ni indicadores${p.lineaBase==="no" ? " (marcado a mano)" : ` (empezó antes del ${LINEA_BASE_CORTE} o viene de la base anterior)`}. Se cambia en el campo "Línea base".</div>` : ""}
+    ${isNew ? "" : resumenFicha(p)}
     ${isOwner ? form + (isNew ? "" : renderOrdenes(p))
       : `<div class="hint" style="margin-bottom:6px">Solo consulta: los datos del proyecto los modifica un administrador.</div><div class="ro">${form}${renderOrdenes(p)}</div>`}
     ${isNew ? "" : renderSeccionesProyecto(p)}
+    ${borrar}
   </div>`;
 }
 
+// Resumen arriba de la ficha: estado, líder, consumo, margen (si lo puede ver), órdenes abiertas y fin del contrato.
+function resumenFicha(p){
+  const est = estadoProy(p), items = [];
+  items.push(["Estado", `<span class="badge ${ESTADO_PROY_BADGE[est]||"b-curso"}">${escH(est)}</span>`]);
+  items.push(["Cliente", escH(p.cliente||"—")]);
+  items.push(["Líder", p.lider ? escH(p.lider) : `<span class="hint">Sin asignar</span>`]);
+  if(puede("proyectos.horas")){
+    const c = consumoDe(p);
+    items.push([esContratoOrdenes(p) ? "Órdenes abiertas" : "Consumo", !conLineaBase(p) ? `<span class="hint">Sin línea base</span>` : (!presupuestoHoras(p) && !esContratoOrdenes(p)) ? `<span class="hint">Sin presupuesto</span>` : c && c.cargando ? `<span class="hint">…</span>` : consumoBadge(p)]);
+  }
+  if(puede("costos.ver") && tieneVenta(p)){
+    const x = rentabilidadDe(p);
+    items.push(["Margen", !x ? "—" : hayCostos() ? margenBadge(x) : `<span class="hint">Sin salarios</span>`]);
+  }
+  if(p.fechaFin) items.push([est==="Contrato vigente" ? "Vigente hasta" : "Fin", escH(p.fechaFin)]);
+  return `<div class="fresumen">${items.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
+}
 // Secciones de la ficha (horas, costo y gastos, rentabilidad): todas plegadas, con un resumen en el título.
 // Solo se abren al hacer clic, para que la ficha no muestre de entrada lo que no se está usando.
 function renderSeccionesProyecto(p){
@@ -1884,7 +1974,7 @@ function renderSeccionesProyecto(p){
   if(puede("gastos.ver")){
     const n = gastos.filter(g=>g.proyId===p.id).length;
     const c = puede("costos.ver") ? costoProyecto(p) : null;
-    const res = (c && !c.cargando && !c.error ? fmtCOP(c.total) + " · " : "") + (n ? `${n} gasto(s)` : "sin gastos");
+    const res = (c && !c.cargando && !c.error ? fmtCOP(c.total) + " · " : "") + (n ? pl(n,"gasto","gastos") : "sin gastos");
     out += cbFold("sec-costo-"+p.id, secTitulo(c ? "Costo y gastos" : "Gastos del proyecto", res), renderProjCosto(p));
   }
   if(puede("costos.ver")){
@@ -1959,7 +2049,7 @@ function renderGestion(p){
         ${edR ? `<button class="secondary" data-act="gest-cancel" style="flex:1">Cancelar</button>` : ""}
       </div></div>`;
   const rAlto = abiertos.filter(g=>g.impacto==="Alto").length;
-  const rRes = rs.length ? `${abiertos.length} abierto(s)${rAlto ? ` · ${rAlto} de impacto alto` : ""}${rs.length>abiertos.length ? ` · ${rs.length-abiertos.length} cerrado(s)` : ""}` : "ninguno";
+  const rRes = rs.length ? `${pl(abiertos.length,"abierto","abiertos")}${rAlto ? ` · ${rAlto} de impacto alto` : ""}${rs.length>abiertos.length ? ` · ${pl(rs.length-abiertos.length,"cerrado","cerrados")}` : ""}` : "ninguno";
   // --- Cambios de alcance ---
   const cs = gestionDe(p, "cambio"), pend = cs.filter(g=>g.estado==="Pendiente de cobrar");
   const hTot = cs.reduce((a,g)=>a+(Number(g.horas)||0), 0);
@@ -1985,7 +2075,7 @@ function renderGestion(p){
         <button class="primary" data-act="gest-save" data-clase="cambio" data-proj="${escH(p.id)}" style="margin-top:0;flex:1">${edC ? "Guardar cambios" : "Agregar"}</button>
         ${edC ? `<button class="secondary" data-act="gest-cancel" style="flex:1">Cancelar</button>` : ""}
       </div></div>`;
-  const cRes = cs.length ? `${cs.length}${pend.length ? ` · ${pend.length} pendiente(s) de cobrar` : ""}${hTot ? ` · +${fmtN(hTot)} h` : ""}` : "ninguno";
+  const cRes = cs.length ? `${cs.length}${pend.length ? ` · ${pl(pend.length,"pendiente","pendientes")} de cobrar` : ""}${hTot ? ` · +${fmtN(hTot)} h` : ""}` : "ninguno";
   // --- Bitácora ---
   const ns = gestionDe(p, "nota");
   const nList = ns.map(g=>`<div class="nota"><div class="nota-h"><b>${escH(g.fecha||"")}</b> · ${escH(g.creadoPor||"")}</div><div class="nota-t">${escH(g.descripcion||"")}</div></div>`).join("");
@@ -1999,7 +2089,7 @@ function renderGestion(p){
       <button class="primary" data-act="gest-save" data-clase="nota" data-proj="${escH(p.id)}" style="margin-top:10px">Agregar nota</button></div>`;
   return cbFold("sec-riesgos-"+p.id, secTitulo("Riesgos y problemas", rRes), (rRows ? cbTable(["Tipo","Descripción","Impacto","Responsable","Fecha","Estado",""], rRows) : `<div class="hint">Sin riesgos ni problemas registrados.</div>`) + rForm)
     + cbFold("sec-cambios-"+p.id, secTitulo("Cambios de alcance", cRes), (cRows ? cbTable(["Fecha","Descripción","Solicitado por","Horas adicionales","Estado",""], cRows) : `<div class="hint">Sin cambios de alcance registrados.</div>`) + cForm)
-    + cbFold("sec-bitacora-"+p.id, secTitulo("Bitácora", ns.length ? `${ns.length} nota(s) · última ${escH(ns[0].fecha||"")}` : "sin notas"), nForm + (nList || `<div class="hint" style="margin-top:8px">Sin notas todavía.</div>`));
+    + cbFold("sec-bitacora-"+p.id, secTitulo("Bitácora", ns.length ? `${pl(ns.length,"nota","notas")} · última ${escH(ns[0].fecha||"")}` : "sin notas"), nForm + (nList || `<div class="hint" style="margin-top:8px">Sin notas todavía.</div>`));
 }
 // ---------- Resumen de horas guardado en el proyecto ----------
 // Los ingenieros solo pueden leer sus propios registros, así que no pueden sumar las horas de todo el equipo.
@@ -2127,11 +2217,11 @@ function renderTablero(){
       <td data-label="Horas">${!f.lb ? `<span class="hint">Sin línea base</span>` : consumoBadge(p)}</td>
       ${verCostos ? `<td data-label="Margen">${!f.lb || !f.x ? `<span class="hint">—</span>` : !hayCostos() ? `<span class="hint">Faltan salarios</span>` : margenBadge(f.x)}</td>
       <td data-label="Avance">${f.xOk && f.x.avance!=null ? `<span class="${f.x.nivelAvance && f.x.nivelAvance!=="ok" ? "badge "+NIVEL_BADGE[f.x.nivelAvance] : ""}">${fmtPct(f.x.avance)}</span>` : `<span class="hint">—</span>`}</td>` : ""}
-      <td data-label="Riesgos abiertos">${f.rs.length ? `<span class="badge ${f.altos ? "b-bloq" : "b-pend"}">${f.rs.length}${f.altos ? ` · ${f.altos} alto(s)` : ""}</span>` : `<span class="hint">—</span>`}</td>
+      <td data-label="Riesgos abiertos">${f.rs.length ? `<span class="badge ${f.altos ? "b-bloq" : "b-pend"}">${f.rs.length}${f.altos ? ` · ${pl(f.altos,"alto","altos")}` : ""}</span>` : `<span class="hint">—</span>`}</td>
       <td data-label="Cambios por cobrar">${f.cambios.length ? `<span class="badge b-pend">${f.cambios.length}</span>` : `<span class="hint">—</span>`}</td>
-      <td data-label="Fin">${p.fechaFin ? `${escH(p.fechaFin)}${f.nFin && f.nFin!=="ok" ? `<div class="hint" style="color:var(--${f.nFin==="bad"?"bad":"warn"})">${f.dias < 0 ? `venció hace ${-f.dias} día(s)` : `faltan ${f.dias} día(s)`}</div>` : ""}` : `<span class="hint">—</span>`}</td></tr>`;
+      <td data-label="Fin">${p.fechaFin ? `${escH(p.fechaFin)}${f.nFin && f.nFin!=="ok" ? `<div class="hint" style="color:var(--${f.nFin==="bad"?"bad":"warn"})">${f.dias < 0 ? `venció hace ${pl(-f.dias,"día","días")}` : f.dias===1 ? "falta 1 día" : `faltan ${f.dias} días`}</div>` : ""}` : `<span class="hint">—</span>`}</td></tr>`;
   }).join("");
-  const res = filas.length ? `${filas.length} activo(s)${nB ? ` · <span style="color:var(--bad)">${nB} en rojo</span>` : ""}${nW ? ` · <span style="color:var(--warn)">${nW} en amarillo</span>` : ""}${!nB && !nW ? " · todo en verde" : ""}` : "sin proyectos activos";
+  const res = filas.length ? `${pl(filas.length,"activo","activos")}${nB ? ` · <span style="color:var(--bad)">${nB} en rojo</span>` : ""}${nW ? ` · <span style="color:var(--warn)">${nW} en amarillo</span>` : ""}${!nB && !nW ? " · todo en verde" : ""}` : "sin proyectos activos";
   const cab = ["","Proyecto","Estado","Horas"].concat(verCostos ? ["Margen","Avance"] : [], ["Riesgos abiertos","Cambios por cobrar","Fin"]);
   return `<div class="card">${cbFold("tablero-dir", secTitulo("Tablero de proyectos", res),
     `<div class="hint" style="margin-bottom:6px">El semáforo de cada proyecto es el peor de sus indicadores: horas contra presupuesto, margen, avance frente a las horas, riesgos abiertos, cambios por cobrar y fecha de fin. Los proyectos sin línea base no miden horas ni margen. Toca un proyecto para abrir su ficha.</div>`
@@ -2213,7 +2303,7 @@ async function downloadInformeProyecto(projId, conDinero){
       else {
         filas.push(["Costo a la fecha", fmtCOP(x.costo)], ["Margen a la fecha", `${fmtCOP(x.margen)} (${fmtPct(x.margenPct)})`]);
         if(x.costoOferta!=null) filas.push(["Costo presupuestado en la oferta", `${fmtCOP(x.costoOferta)}${x.margenOfertaPct!=null ? ` (margen ofertado ${fmtPct(x.margenOfertaPct)})` : ""}`]);
-        if(x.avance!=null) filas.push(["Avance del proyecto", fmtPct(x.avance) + (x.avanceFecha ? ` (actualizado el ${x.avanceFecha})` : "")]);
+        if(x.avance!=null) filas.push(["Avance del proyecto", fmtPct(x.avance) + (x.avanceAuto ? ` (calculado: ${fmtN(x.avanceAuto.diasE)} de ${fmtN(x.avanceAuto.diasV)} días de campo)` : x.avanceFecha ? ` (actualizado el ${x.avanceFecha})` : "")]);
         if(x.pron) filas.push(["Pronóstico al cierre", `costo ${fmtCOP(x.pron.costo)} · margen ${fmtCOP(x.pron.margen)} (${fmtPct(x.pron.margenPct)})`]);
         if(cp && cp.gastos) filas.push(["Gastos incluidos en el costo", fmtCOP(cp.gastos)]);
         const dg = !esContrato(p) && esContratoOrdenes(p) ? desgloseServicio(p) : null;
@@ -2255,8 +2345,8 @@ function renderInformeProyecto(p){
   return cbFold("sec-informe-"+p.id, secTitulo("Informe del proyecto", "Word"),
     `<div class="hint" style="margin-bottom:8px">Reúne datos generales, horas, riesgos y problemas, cambios de alcance y bitácora con corte a hoy. La versión sin dinero incluye la bitácora completa: revísala antes de enviarla a un cliente.</div>
      <div class="infgrid">
-       <button class="secondary" data-act="proj-informe" data-proj="${escH(p.id)}" data-dinero="0">📄 Informe sin dinero (Word)</button>
-       ${puede("costos.ver") ? `<button class="secondary" data-act="proj-informe" data-proj="${escH(p.id)}" data-dinero="1">📄 Informe interno con rentabilidad (Word)</button>` : ""}
+       <button class="secondary" data-act="proj-informe" data-proj="${escH(p.id)}" data-dinero="0">${icono("doc")}Informe sin dinero (Word)</button>
+       ${puede("costos.ver") ? `<button class="secondary" data-act="proj-informe" data-proj="${escH(p.id)}" data-dinero="1">${icono("doc")}Informe interno con rentabilidad (Word)</button>` : ""}
      </div>`);
 }
 // ---------- Cierre formal del proyecto y base para cotizar ----------
@@ -2311,7 +2401,7 @@ function renderCierreProyecto(p){
   const confirming = pendingConfirm && pendingConfirm.type==="reabrirCierre" && pendingConfirm.key===p.id;
   const estrellas = n=> n ? "★".repeat(n) + "☆".repeat(5-n) : "—";
   let inner = !listo ? `<div class="hint">${f.error ? "No se pudieron cargar las horas: "+escH(f.error) : "Cargando las horas del proyecto…"}</div>`
-    : `<div class="hint" style="margin-bottom:6px">${ci ? `Cifras guardadas al cerrar (${escH(ci.fecha||"")}).` : "Cifras con los datos de hoy; quedan guardadas al cerrar el proyecto."}${conLineaBase(p) ? "" : " Este proyecto no tiene línea base: no entra en la base para cotizar."}${f.sinSalarios ? " No hay salarios registrados (☰ → Costos), así que el costo y el margen reales no se calculan." : ""}</div>${tablaCierre(f)}`;
+    : `<div class="hint" style="margin-bottom:6px">${ci ? `Cifras guardadas al cerrar (${escH(ci.fecha||"")}).` : "Cifras con los datos de hoy; quedan guardadas al cerrar el proyecto."}${conLineaBase(p) ? "" : " Este proyecto no tiene línea base: no entra en la base para cotizar."}${f.sinSalarios ? " No hay salarios registrados (página Costos), así que el costo y el margen reales no se calculan." : ""}</div>${tablaCierre(f)}`;
   if(!isOwner){
     if(ci) inner += `<div class="pcons" style="margin-top:10px">
         <div class="hint"><b>Causa de la desviación:</b> ${escH(ci.causa||"—")}${ci.causaDetalle ? " — "+escH(ci.causaDetalle) : ""}</div>
@@ -2413,8 +2503,8 @@ function renderInfBaseCotizar(){
       ${cbTable(["Clase de trabajo","Proyectos","Desviación de horas"].concat(verCostos ? ["Desviación de costo","Margen real"] : [], ["Causa más frecuente","Satisfacción"]), rows)}
       <h4 class="cbh">Proyectos cerrados y sus recomendaciones</h4>
       ${cbTable(["Proyecto","Horas cotizadas / reales","Causa","Recomendación para cotizar"], detalle)}
-      ${b.sinBase ? `<div class="hint" style="margin-top:8px">${b.sinBase} proyecto(s) cerrado(s) sin línea base no se incluyen.</div>` : ""}`;
-  return `<div class="card">${cbFold("inf-basecot", secTitulo("Base para cotizar", b.total ? `${b.total} proyecto(s) cerrado(s) en ${b.filas.length} clase(s) de trabajo` : "sin proyectos cerrados"), inner)}</div>`;
+      ${b.sinBase ? `<div class="hint" style="margin-top:8px">${b.sinBase===1 ? "1 proyecto cerrado sin línea base no se incluye." : `${b.sinBase} proyectos cerrados sin línea base no se incluyen.`}</div>` : ""}`;
+  return `<div class="card">${cbFold("inf-basecot", secTitulo("Base para cotizar", b.total ? `${pl(b.total,"proyecto cerrado","proyectos cerrados")} en ${pl(b.filas.length,"clase","clases")} de trabajo` : "sin proyectos cerrados"), inner)}</div>`;
 }
 
 // ---------- Notas anteriores → bitácora ----------
@@ -2571,7 +2661,7 @@ function renderOrdenes(p){
       </div>
       <label>Descripción</label><input id="of_descripcion" value="${escH(ed.descripcion||"")}" placeholder="Ej: 6 días de mantenimiento preventivo">
       ${editando ? `<div class="hint" style="margin-top:6px">Los viajes de la orden se agregan y editan en su fila, columna <b>Viajes</b> (botón "＋ Viaje").</div>` : `
-      <label>Primer viaje <span class="hint">(opcional: ingeniero(s), salida y regreso; los siguientes se agregan con "＋ Viaje")</span></label>
+      <label>Primer viaje <span class="hint">(opcional: ingenieros, salida y regreso; los siguientes se agregan con "＋ Viaje")</span></label>
       <div class="chips">${engineerNames().map(n=>`<label class="chip"><input type="checkbox" class="of_ing" value="${escH(n)}"> ${escH(n)}</label>`).join("")}</div>
       <div class="row2">
         <div><label>Salida a campo</label><input type="date" id="of_salida" value=""></div>
@@ -2588,7 +2678,7 @@ function renderOrdenes(p){
       </div>
     </div>`;
   const ejecTot = ords.reduce((a,o)=>a+(diasEjecutados(p,o)||0), 0);
-  const resumen = ords.length ? `${ords.length}${abiertas?` · ${abiertas} abierta(s)`:""}${diasTot?` · ${fmtN(diasTot)} días vendidos`:""}${ejecTot?` · ${ejecTot} ejecutados`:""}` : "ninguna";
+  const resumen = ords.length ? `${ords.length}${abiertas?` · ${pl(abiertas,"abierta","abiertas")}`:""}${diasTot?` · ${fmtN(diasTot)} días vendidos`:""}${ejecTot?` · ${ejecTot} ejecutados`:""}` : "ninguna";
   const inner = `${rows ? cbTable(["Orden","Fecha","Descripción","Vendido","Viajes","Programada","Estado",""], rows) : `<div class="hint">Sin órdenes registradas.</div>`}${formViaje(p)}${formOrden}`;
   return cbFold("sec-ordenes-"+p.id, secTitulo("Órdenes de servicio y compra", resumen), inner);
 }
@@ -2622,7 +2712,7 @@ function avisoFueraDeOrden(p, o){
   if(!regs.length) return "";
   const por = {};
   regs.forEach(d=>{ const r = por[d.engineer] || (por[d.engineer] = { n:0, desde:d.fecha, hasta:d.fecha }); r.n++; if(d.fecha < r.desde) r.desde = d.fecha; if(d.fecha > r.hasta) r.hasta = d.fecha; });
-  return Object.entries(por).map(([n,r])=>`<div class="oaviso">⚠ ${escH(n)} tiene ${r.n} registro(s) en campo ${r.desde===r.hasta ? `del ${escH(r.desde)}` : `del ${escH(r.desde)} al ${escH(r.hasta)}`} que no caen en ningún viaje de la orden. Revisa las fechas de los viajes o agrega el que falta.</div>`).join("");
+  return Object.entries(por).map(([n,r])=>`<div class="oaviso">⚠ ${escH(n)} tiene ${pl(r.n,"registro","registros")} en campo ${r.desde===r.hasta ? `del ${escH(r.desde)}` : `del ${escH(r.desde)} al ${escH(r.hasta)}`} que no caen en ningún viaje de la orden. Revisa las fechas de los viajes o agrega el que falta.</div>`).join("");
 }
 function ordenCampoCelda(p, o){
   const vs = viajesDe(o), admin = puede("admin");
@@ -2636,7 +2726,7 @@ function ordenCampoCelda(p, o){
   }).join("");
   return `${lista || `<span class="hint">Sin viajes</span>`}
     <div class="vbadges">${ej!=null ? `<span class="badge ${vend > 0 && ej > vend ? "b-bloq" : "b-comp"}">${ej} d ejecutados${vend ? ` de ${fmtN(vend)}` : ""}</span>` : ""}
-    ${movV ? `<span class="badge ${movU > movV ? "b-bloq" : "b-curso"}">${movU} de ${fmtN(movV)} movilizaciones</span>` : movU ? `<span class="badge b-curso">${movU} movilización(es) usada(s)</span>` : ""}</div>
+    ${movV ? `<span class="badge ${movU > movV ? "b-bloq" : "b-curso"}">${movU} de ${fmtN(movV)} movilizaciones</span>` : movU ? `<span class="badge b-curso">${pl(movU,"movilización usada","movilizaciones usadas")}</span>` : ""}</div>
     ${avisoFueraDeOrden(p, o)}
     ${admin && o.estado!=="Cancelada" ? `<button class="tiny" data-act="viaje-new" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">＋ Viaje</button>` : ""}`;
 }
@@ -2649,7 +2739,7 @@ function formViaje(p){
   const nombres = engineerNames().concat((v.ingenieros||[]).filter(x=>!engineerNames().includes(x)));
   return `<div class="ordenform" id="viajeform">
       <div class="hint" style="margin-bottom:6px"><b>${editingViaje.id ? "Editando" : "Nuevo"} viaje ${n} de la orden ${escH(o.numero||o.descripcion||"")}</b> — cada viaje es una ida y vuelta: al poner el regreso consume una movilización.</div>
-      <label>Ingeniero(s) del viaje</label>
+      <label>Ingenieros del viaje</label>
       <div class="chips">${nombres.map(x=>`<label class="chip"><input type="checkbox" class="vf_ing" value="${escH(x)}" ${(v.ingenieros||[]).includes(x)?"checked":""}> ${escH(x)}</label>`).join("")}</div>
       <div class="row2">
         <div><label>Salida a campo</label><input type="date" id="vf_salida" value="${escH(v.salida||"")}"></div>
@@ -2892,7 +2982,7 @@ function renderInformes(){
   <div class="card">
     <div class="admin-note">Informes del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>).</div>
     <h4 class="cbh" style="margin-top:0">Descargas</h4>
-    <div class="infgrid"><button class="secondary" id="btn_cb_word">📄 Informe de compensatorios y bonos (Word)</button></div>
+    <div class="infgrid"><button class="secondary" id="btn_cb_word">${icono("doc")}Compensatorios y bonos (Word)</button></div>
     <div class="msg ${formMsg?formMsgType:""}" id="msgbox4" style="margin-top:10px">${escH(formMsg)}</div>
   </div>`;
   const r = buildReportData();
@@ -2919,16 +3009,16 @@ function renderInformes(){
     <div class="admin-note">Informes e indicadores del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>). El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
     <h4 class="cbh" style="margin-top:0">Descargas</h4>
     <div class="infgrid">
-      <button class="secondary" id="btn_download_word">📄 Informe mensual de gestión (Word)</button>
-      <button class="secondary" id="btn_download_xlsx">📊 Datos del mes: actividades por ingeniero (Excel)</button>
-      ${puede("informes.comp") ? `<button class="secondary" id="btn_cb_word">📄 Informe de compensatorios y bonos (Word)</button>` : ""}
+      <button class="secondary" id="btn_download_word">${icono("doc")}Informe mensual de gestión (Word)</button>
+      <button class="secondary" id="btn_download_xlsx">${icono("tabla")}Actividades del mes por ingeniero (Excel)</button>
+      ${puede("informes.comp") ? `<button class="secondary" id="btn_cb_word">${icono("doc")}Compensatorios y bonos (Word)</button>` : ""}
     </div>
     <div class="msg ${formMsg?formMsgType:""}" id="msgbox4" style="margin-top:10px">${escH(formMsg)}</div>
   </div>
   ${authEmail===PROPIETARIO ? `<div class="card">
     <h4 class="cbh" style="margin-top:0">Copia de seguridad <span class="hint">(solo propietario)</span></h4>
     <div class="hint" style="margin-bottom:8px">Descarga toda la base de datos en un archivo (registros, proyectos, equipo, compensatorios, costos, gastos, rentabilidad y usuarios). Solo lee: no cambia nada. Guárdalo en un lugar privado: contiene salarios y datos de la empresa. Las contraseñas no se incluyen (las guarda Firebase).</div>
-    <button class="secondary" id="btn_backup">💾 Descargar copia de seguridad</button>
+    <button class="secondary" id="btn_backup">${icono("copia")}Descargar copia de seguridad</button>
   </div>` : ""}
 
   <div class="card">
@@ -2971,7 +3061,7 @@ function renderInfRentab(){
       <td data-label="Vendido">${x && x.venta!=null ? fmtCOP(x.venta) : "—"}</td>
       <td data-label="Costo a la fecha">${listo ? fmtCOP(x.costo) : "…"}</td>
       <td data-label="Margen a la fecha">${listo ? fmtPct(x.margenPct) : "…"}</td>
-      <td data-label="Avance / horas">${listo ? `${fmtPct(x.avance)} / ${fmtPct(x.consPct)}${x.nivelAvance && x.nivelAvance!=="ok" ? ` <span class="badge ${NIVEL_BADGE[x.nivelAvance]}">atrasado</span>` : ""}` : "…"}</td>
+      <td data-label="Avance / consumo">${listo ? `${avanceConsumoTxt(x, true)}${x.nivelAvance && x.nivelAvance!=="ok" ? ` <span class="badge ${NIVEL_BADGE[x.nivelAvance]}">atrasado</span>` : ""}` : "…"}</td>
       <td data-label="Margen al cierre">${listo && x.pron ? fmtPct(x.pron.margenPct) : "—"}</td>
       <td data-label="Semáforo">${hayCostos() ? margenBadge(x) : `<span class="hint">Sin salarios</span>`}</td></tr>`;
   }).join("");
@@ -2983,8 +3073,8 @@ function renderInfRentab(){
       <div class="kpi"><div class="kpi-l">Margen bajo (&lt; ${MARGEN_AMARILLO} %)</div><div class="kpi-v" style="color:var(--warn)">${ar.margen.filter(({x})=>x.nivel==="warn").length}</div></div>
       <div class="kpi"><div class="kpi-l">Margen en riesgo (&lt; ${MARGEN_ROJO} %)</div><div class="kpi-v" style="color:var(--bad)">${ar.margen.filter(({x})=>x.nivel==="bad").length}</div></div>
     </div>
-    ${cbTable(["Proyecto","Vendido","Costo a la fecha","Margen a la fecha","Avance / horas","Margen al cierre","Semáforo"], rows)}
-    <div class="hint" style="margin-top:8px">Margen al cierre = pronóstico con el ritmo actual (costo a la fecha ÷ % de avance). El semáforo usa ese pronóstico cuando hay avance. "Atrasado": las horas consumidas van más de ${BRECHA_AMARILLO} puntos por delante del avance.${!hayCostos() ? " Registra los salarios en ☰ → Costos para que el margen sea real." : ""}</div>`
+    ${cbTable(["Proyecto","Vendido","Costo a la fecha","Margen a la fecha","Avance / consumo","Margen al cierre","Semáforo"], rows)}
+    <div class="hint" style="margin-top:8px">Margen al cierre = pronóstico con el ritmo actual (costo a la fecha ÷ % de avance). El semáforo usa ese pronóstico cuando hay avance. "Atrasado": el consumo (horas del presupuesto, o días de campo en servicios por OC) va más de ${BRECHA_AMARILLO} puntos por delante del avance. En servicios por OC, si contabilidad no escribe el avance, se calcula con los días ejecutados sobre los vendidos ("por días"). Los contratos por órdenes se miden en su ficha, orden por orden.${!hayCostos() ? " Registra los salarios en la página Costos para que el margen sea real." : ""}</div>`
     : `<div class="empty">Ningún proyecto tiene valor vendido todavía. Escríbelo en la ficha del proyecto (sección Rentabilidad), con el dato de la transferencia de oferta.</div>`}
   </div>`;
 }
@@ -3079,9 +3169,9 @@ function renderProjCosto(p){
         <div class="kpi"><div class="kpi-l">Gastos</div><div class="kpi-v">${fmtCOP(c.gastos)}</div></div>
       </div>
       <div class="pcons"><div class="pcons-top"><b>Costo acumulado del proyecto: ${fmtCOP(c.total)}</b></div>
-        ${c.mo.horasSinCosto ? `<div class="hint" style="color:var(--bad)">${fmtN(c.mo.horasSinCosto)} h sin costear: falta el salario de ${[...c.mo.sinSalario].map(escH).join(", ")} (☰ → Costos).</div>` : ""}
-        ${!hayCostos() ? `<div class="hint">Registra los salarios en ☰ → Costos para calcular la mano de obra.</div>` : ""}
-        ${!(costosParams().valorBono > 0) ? `<div class="hint">El bono de campo no se está costeando: falta su valor por día en ☰ → Costos.</div>` : ""}
+        ${c.mo.horasSinCosto ? `<div class="hint" style="color:var(--bad)">${fmtN(c.mo.horasSinCosto)} h sin costear: falta el salario de ${[...c.mo.sinSalario].map(escH).join(", ")} (página Costos).</div>` : ""}
+        ${!hayCostos() ? `<div class="hint">Registra los salarios en la página Costos para calcular la mano de obra.</div>` : ""}
+        ${!(costosParams().valorBono > 0) ? `<div class="hint">El bono de campo no se está costeando: falta su valor por día en la página Costos.</div>` : ""}
       </div>
       ${ings.length ? cbTable(["Ingeniero","Horas","Costo (incluye recargos)"], ings.map(([n,v])=>`<tr><td data-label="Ingeniero"><b>${escH(n)}</b></td><td data-label="Horas">${fmtN(v.horas)} h</td><td data-label="Costo">${fmtCOP(v.costo)}</td></tr>`).join("")) : ""}`;
   }
@@ -3259,9 +3349,11 @@ function rentabilidadDe(p){
   if(c.cargando) return { venta, cargando:true };
   if(c.error) return { venta, error:c.error };
   const costo = c.total, margen = venta - costo, margenPct = margen / venta * 100;
-  const avance = f.avance!=null && f.avance!=="" ? Number(f.avance) : null;
-  const cons = consumoDe(p);
-  const consPct = cons && !cons.cargando && !cons.error ? cons.pct : null;
+  const cons = consumoParaRentab(p);
+  const consPct = cons ? cons.pct : null;
+  // Avance: el que escribe contabilidad; en servicios controlados por OC con días, si no lo escribe, días ejecutados / vendidos.
+  let avance = f.avance!=null && f.avance!=="" ? Number(f.avance) : null, avanceAuto = null;
+  if(avance==null && cons && cons.diasV > 0 && cons.diasE!=null){ avance = Math.min(100, cons.diasE / cons.diasV * 100); avanceAuto = { diasE:cons.diasE, diasV:cons.diasV }; }
   const brecha = avance!=null && consPct!=null ? consPct - avance : null;
   const nivelAvance = brecha==null ? null : brecha > BRECHA_ROJO ? "bad" : brecha > BRECHA_AMARILLO ? "warn" : "ok";
   let pron = null;
@@ -3275,9 +3367,31 @@ function rentabilidadDe(p){
   const margenOfertaPct = costoOferta!=null && costoOferta > 0 ? (venta - costoOferta) / venta * 100 : null;
   // El semáforo usa el pronóstico al cierre cuando hay avance; si no, el margen a la fecha.
   const margenRef = pron ? pron.margenPct : margenPct;
-  return { venta, costo, margen, margenPct, avance, avanceFecha:f.avanceFecha||"", consPct, brecha, nivelAvance, pron,
+  return { venta, costo, margen, margenPct, avance, avanceAuto, avanceFecha: avanceAuto ? "" : f.avanceFecha||"", consPct, consUnidad: cons ? cons.unidad : "", brecha, nivelAvance, pron,
     costoOferta, margenOfertaPct, desvCosto: costoOferta ? (pron ? pron.costo : costo) - costoOferta : null,
     margenRef, nivel: nivelMargen(margenRef), sinCostos: !hayCostos(), moneda: f.moneda||"COP" };
+}
+// Consumo con el que la rentabilidad compara el avance. Servicios y proyectos controlados por OC: días de campo ejecutados
+// contra vendidos de TODAS sus órdenes (no solo las abiertas, para que no quede en blanco al cerrar la OC). Los demás:
+// el consumo de su presupuesto. null si no hay contra qué medir.
+function consumoParaRentab(p){
+  if(!esContrato(p) && esContratoOrdenes(p)){
+    const h = projHoras[p.id]; if(!h || h.loading || h.error) return null;
+    const vig = ordenesVigentes(p);
+    const diasV = vig.reduce((a,o)=>a+(Number(o.dias)||0), 0); if(!(diasV > 0)) return null;
+    const diasE = vig.reduce((a,o)=>a+(diasEjecutados(p,o)||0), 0);
+    return { pct: diasE / diasV * 100, unidad:"días", diasE, diasV };
+  }
+  const c = consumoDe(p);
+  if(!c || c.cargando || c.error || c.pct==null) return null;
+  return { pct: c.pct, unidad: c.unidad==="d" ? "días" : "horas" };
+}
+// Texto "avance / consumo" de la tabla de rentabilidad (Informes y Word).
+function avanceConsumoTxt(x, html){
+  if(x.ordenes) return "Por órdenes";
+  const a = x.avance!=null ? fmtPct(x.avance) + (x.avanceAuto ? (html ? ` <span class="hint">por días</span>` : " (por días)") : "") : "sin avance";
+  const c = x.consPct!=null ? `${fmtPct(x.consPct)} ${x.consUnidad}` : "sin presupuesto";
+  return `${a} / ${c}`;
 }
 // Contrato por órdenes: venta = órdenes ejecutadas o en ejecución; costo = todo lo del código. Sin avance ni pronóstico.
 function rentabilidadContratoOrdenes(p, ro){
@@ -3292,6 +3406,16 @@ function rentabilidadContratoOrdenes(p, ro){
     moneda:(finDe(p)||{}).moneda||"COP", ordenes:true, ro };
 }
 const fmtPct = v => v==null || isNaN(v) ? "—" : Math.round(v)+" %";
+// Iconos de línea (un solo estilo) para los botones de descarga y acciones.
+const ICONOS = {
+  doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
+  tabla:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  copia:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+  candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+};
+function icono(n){ return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`; }
+// Cantidad con su palabra en singular o plural: pl(1,"orden abierta","órdenes abiertas") → "1 orden abierta".
+const pl = (n, uno, varios) => `${n} ${Number(n)===1 ? uno : varios}`;
 // Casillas de dinero: se escriben con puntos de miles (9.100.000) y coma decimal (4.150,25), como se lee en Colombia.
 function fmtMoneyInput(n){ return n==null || n==="" || isNaN(Number(n)) ? "" : Number(n).toLocaleString("es-CO", { maximumFractionDigits:2 }); }
 function moneyAttr(n){ return `type="text" inputmode="decimal" autocomplete="off" class="money" value="${fmtMoneyInput(n)}"`; }
@@ -3353,7 +3477,7 @@ function renderProjRentab(p){
         <div><label>Costo presupuestado <span class="hint">(opcional, si la oferta lo trae)</span></label><input id="rf_costo" ${moneyAttr(f.costoOferta)} placeholder="Misma moneda"></div>
       </div>
       <div class="row2"${enOrdenes ? ' style="display:none"' : ""}>
-        <div><label>% de avance del proyecto</label><input type="number" id="rf_avance" min="0" max="100" step="1" value="${f.avance!=null?f.avance:""}" placeholder="0-100"></div>
+        <div><label>% de avance del proyecto</label><input type="number" id="rf_avance" min="0" max="100" step="1" value="${f.avance!=null?f.avance:""}" placeholder="${x && x.avanceAuto ? `Automático: ${fmtPct(x.avance)} (${fmtN(x.avanceAuto.diasE)} de ${fmtN(x.avanceAuto.diasV)} días)` : "0-100"}"></div>
         <div><label>Avance actualizado el</label><div class="fixedeng" style="font-weight:400">${escH(f.avanceFecha||"—")}</div></div>
       </div>
       ${enOrdenes ? `<div class="hint" style="margin-top:6px">En contratos por órdenes no se usan el % de avance ni el pronóstico: la rentabilidad sale de cada orden.</div>` : ""}
@@ -3380,7 +3504,7 @@ function renderProjRentab(p){
           ${x.sinCostos ? "" : `<span class="badge ${NIVEL_BADGE[x.nivel]}">${NIVEL_MARGEN_TXT[x.nivel]}</span>`}</div>
         ${x.avance!=null ? `<div class="hint">Avance ${fmtPct(x.avance)}${x.consPct!=null ? ` · horas consumidas ${fmtPct(x.consPct)}${x.brecha > BRECHA_AMARILLO ? ` · <b style="color:${col(x.nivelAvance)}">el consumo de horas va ${Math.round(x.brecha)} puntos por delante del avance</b>` : " · avance acorde con las horas"}` : " · sin presupuesto de horas para comparar"}</div>` : ""}
         ${x.costoOferta!=null ? `<div class="hint">Costo presupuestado ${fmtCOP(x.costoOferta)} (margen ofertado ${fmtPct(x.margenOfertaPct)}) · ${x.pron ? "costo al cierre" : "costo a la fecha"} ${x.desvCosto > 0 ? `<b style="color:var(--bad)">${fmtCOP(x.desvCosto)} por encima</b>` : `${fmtCOP(-x.desvCosto)} por debajo`} de lo presupuestado</div>` : ""}
-        ${x.sinCostos ? `<div class="hint" style="color:var(--bad)">Registra los salarios en ☰ → Costos: sin ellos el costo solo incluye gastos y bono, y el margen sale inflado.</div>` : ""}
+        ${x.sinCostos ? `<div class="hint" style="color:var(--bad)">Registra los salarios en la página Costos: sin ellos el costo solo incluye gastos y bono, y el margen sale inflado.</div>` : ""}
         <div class="hint">Semáforo: amarillo por debajo de ${MARGEN_AMARILLO} %, rojo por debajo de ${MARGEN_ROJO} %. Usa el margen al cierre cuando hay avance; si no, el margen a la fecha.</div>
       </div>`;
   }
@@ -3443,7 +3567,7 @@ function renderRentabOrdenes(p, x){
       <div class="pcons-top"><b>${x && !x.cargando && !x.error && !x.sinVenta ? `Órdenes ejecutadas o en ejecución: ${fmtCOP(ro.venta)} · costo total del contrato ${fmtCOP(x.costo)}` : "Aún no hay órdenes en ejecución o ejecutadas: el margen del contrato aparece cuando alguna avance de estado."}</b>
         ${x && x.nivel && !x.sinCostos && !x.sinVenta ? `<span class="badge ${NIVEL_BADGE[x.nivel]}">${NIVEL_MARGEN_TXT[x.nivel]}</span>` : ""}</div>
       ${so && so.total > 0 ? `<div class="hint">Costo que no cae en ninguna orden (coordinación, preparación, días fuera de los viajes): <b>${fmtCOP(so.total)}</b> · ${fmtN(so.horas)} h${so.gastos ? ` · gastos ${fmtCOP(so.gastos)}` : ""}. Cuenta en el margen del contrato, no en el de las órdenes.</div>` : ""}
-      ${!conCostos ? `<div class="hint" style="color:var(--bad)">Registra los salarios en ☰ → Costos: sin ellos el costo solo incluye gastos y bono, y el margen sale inflado.</div>` : ""}
+      ${!conCostos ? `<div class="hint" style="color:var(--bad)">Registra los salarios en la página Costos: sin ellos el costo solo incluye gastos y bono, y el margen sale inflado.</div>` : ""}
       <div class="hint">Costo de cada orden: horas de los ingenieros de cada viaje en este código entre la salida y el regreso, más ${DIAS_INFORME_ORDEN} días después para informes; el bono de campo de esos días y los gastos asignados a la orden. <b>Movilización</b> = horas de "${ACTIVIDAD_DESPLAZAMIENTO}" + gastos de movilización de la orden (vuelos, buses, camioneta Process–hotel); <b>día ingeniero</b> = el resto. Venta del contrato: órdenes en ejecución, ejecutadas o cerradas.</div>
     </div>` + cbTable(["Orden","Estado","Días","Valor","Costo","Margen"], filas);
 }
@@ -4276,7 +4400,7 @@ function renderCierre(){
     ${conf ? `<span class="confirmrow">${pendingConfirm.key ? `¿Cerrar todo hasta el ${escH(pendingConfirm.key)}?` : "¿Quitar el cierre por completo?"}
         <button class="tiny ok" data-act="confirm-cierre" data-hasta="${escH(pendingConfirm.key)}">Sí</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
       : mesCerrado ? `<button class="secondary" data-act="ask-cierre" data-hasta="${antes < "2000-01-01" ? "" : antes}" style="width:auto">🔓 Reabrir ${monthLabel(selectedMonth)} (y los meses siguientes)</button>`
-      : `<button class="secondary" data-act="ask-cierre" data-hasta="${end}" style="width:auto">🔒 Cerrar ${monthLabel(selectedMonth)} (y todo lo anterior)</button>`}
+      : `<button class="secondary" data-act="ask-cierre" data-hasta="${end}" style="width:auto">${icono("candado")}Cerrar ${monthLabel(selectedMonth)} (y todo lo anterior)</button>`}
   </div>`;
 }
 async function guardarCierre(hasta){
@@ -4551,9 +4675,9 @@ async function downloadWordReport(){
   // 5. Rentabilidad de proyectos (solo si algún proyecto tiene valor vendido)
   if(rent.length){
     body += hd("5. Rentabilidad de proyectos");
-    body += wTable(["Código / nombre","Vendido","Costo a la fecha","Margen a la fecha","Avance / horas","Margen al cierre (pronóstico)"], [2780,1500,1500,1300,1400,1600],
+    body += wTable(["Código / nombre","Vendido","Costo a la fecha","Margen a la fecha","Avance / consumo","Margen al cierre (pronóstico)"], [2780,1500,1500,1300,1400,1600],
       rent.map(({p,x})=>[`${p.codigo} - ${p.nombre||p.cliente||""}`, fmtCOP(x.venta), fmtCOP(x.costo), `${fmtCOP(x.margen)} (${pctTxt(x.margenPct)})`,
-        `${pctTxt(x.avance)} / ${pctTxt(x.consPct)}`, x.pron ? `${fmtCOP(x.pron.margen)} (${pctTxt(x.pron.margenPct)})` : "—"]));
+        avanceConsumoTxt(x, false), x.pron ? `${fmtCOP(x.pron.margen)} (${pctTxt(x.pron.margenPct)})` : "—"]));
     body += wp(`Margen al cierre: pronóstico con el ritmo actual (costo a la fecha ÷ % de avance). Avance / horas: % de avance del proyecto frente al % de horas consumidas de su presupuesto. Alerta de margen por debajo del ${MARGEN_AMARILLO} % y riesgo por debajo del ${MARGEN_ROJO} %.${!hayCostos() ? " Aún no hay salarios registrados: el costo solo incluye gastos y bono de campo." : ""}`, {italics:true, color:"6B7280", size:16});
   }
 
@@ -4580,7 +4704,7 @@ async function downloadWordReport(){
   const ag = alertasGestion();
   ag.riesgos.forEach(({g,codigo})=>riesgos.push([`${g.tipo||"Riesgo"} de impacto alto`, `${codigo}: ${g.descripcion||""}${g.responsable ? ` (responsable: ${g.responsable})` : ""}`]));
   ag.cambios.forEach(({g,codigo})=>riesgos.push(["Cambio de alcance sin cobrar", `${codigo}: ${g.descripcion||""}${g.horas ? ` (+${fmtN(g.horas)} h)` : ""}`]));
-  if(al.ordAbiertas) riesgos.push(["Órdenes abiertas", `${al.ordAbiertas} orden(es) de contratos vigentes por ejecutar`]);
+  if(al.ordAbiertas) riesgos.push(["Órdenes abiertas", `${pl(al.ordAbiertas,"orden","órdenes")} de contratos vigentes por ejecutar`]);
   body += riesgos.length ? wTable(["Tipo","Detalle"], [2300,7780], riesgos) : wp("Sin riesgos ni alertas en el periodo.", {italics:true, color:"6B7280"});
 
   // Conclusiones y acciones recomendadas: solo las que salen de los datos del mes
@@ -4598,7 +4722,7 @@ async function downloadWordReport(){
   const bajaUtil2 = u.filas.filter(f=>f.pct!=null && f.pct < 50);
   if(bajaUtil2.length) acc.push(`Revisar la asignación de ${bajaUtil2.map(f=>f.name).join(", ")} a proyectos o servicios facturables.`);
   if((r.horasCat["Apoyo interno / sin código"]||0) > 0) acc.push(`Asignar código a las actividades registradas sin proyecto, para que sus horas se puedan atribuir.`);
-  if(al.activosSinPres.length) acc.push(`Registrar el presupuesto de horas de ${al.activosSinPres.length} proyecto(s) activo(s) para medir su consumo: ${al.activosSinPres.map(p=>p.codigo).join(", ")}.`);
+  if(al.activosSinPres.length) acc.push(`Registrar el presupuesto de horas de ${pl(al.activosSinPres.length,"proyecto activo","proyectos activos")} para medir su consumo: ${al.activosSinPres.map(p=>p.codigo).join(", ")}.`);
   if(cm && cm.sinSalario.length) acc.push(`Registrar el salario de ${cm.sinSalario.join(", ")} para costear todas sus horas.`);
   if(r.sinRegistros.length) acc.push(`Validar con ${r.sinRegistros.join(" y ")} la falta de registros en el periodo.`);
   if(acc.length) acc.forEach(t=>{ body += wBullet(t); });
@@ -5022,12 +5146,12 @@ function renderUsuarios(){
   <div class="card">
     <div class="admin-note">Cada persona entra con su correo y una contraseña que define ella misma: al crear el usuario, Firebase le envía un correo para crearla. Una persona puede tener varios roles y ve la suma de sus páginas.
       <div class="rolhelp">${ayuda}</div></div>
-    <div class="ptools"><div class="hint" style="margin:0;flex:1">${lista.length + 1} usuario(s)</div>
+    <div class="ptools"><div class="hint" style="margin:0;flex:1">${pl(lista.length + 1,"usuario","usuarios")}</div>
       <button class="primary" data-act="usr-new" style="margin-top:0;width:auto">+ Nuevo usuario</button></div>
     <h4 class="cbh">Administración y otras áreas (${otros.length + 1})</h4>
     ${cbTable(["Nombre","Correo","Roles",""], filasOtros)}
     <h4 class="cbh">Ingenieros de proyectos (${ings.length})</h4>
-    <div class="hint" style="margin-bottom:6px">Tienen el rol Ingeniero: registran sus horas con su nombre del Equipo. También se pueden crear desde ☰ → Equipo.</div>
+    <div class="hint" style="margin-bottom:6px">Tienen el rol Ingeniero: registran sus horas con su nombre del Equipo. También se pueden crear desde la página Equipo.</div>
     ${filasIng ? cbTable(["Nombre","Correo","Roles","Nombre en Equipo",""], filasIng) : `<div class="hint">Ningún ingeniero tiene cuenta todavía.</div>`}
     <div class="msg ${formMsg?formMsgType:""}" id="msgbox3" style="margin-top:10px">${escH(formMsg)}</div>
   </div>`;
@@ -5051,7 +5175,7 @@ function renderUsuarioForm(){
     <div class="rolchecks">${ROLES.map(([k,n,d])=>`<label class="rolcheck"><input type="checkbox" class="us_rol" value="${k}" ${roles.includes(k)?"checked":""}> <span><b>${n}</b><span class="hint" style="display:block;margin:0">${d}</span></span></label>`).join("")}</div>
     <div id="us_eng_box" style="display:${roles.includes("ingeniero")?"block":"none"}">
       <label>¿Quién es en el Equipo de proyectos?</label>
-      <div class="hint" style="margin:0 0 4px">Es el nombre con el que registra sus horas. Si no aparece, primero agrégalo en ☰ → Equipo.</div>
+      <div class="hint" style="margin:0 0 4px">Es el nombre con el que registra sus horas. Si no aparece, primero agrégalo en la página Equipo.</div>
       <select id="us_eng">${engOpts}</select>
     </div>
     <button class="primary" data-act="usr-save">${isNew ? "Crear usuario y enviar correo" : "Guardar cambios"}</button>
