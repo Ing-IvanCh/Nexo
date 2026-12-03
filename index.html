@@ -469,6 +469,27 @@ h4.fgrupo + .row2, h4.fgrupo + label{margin-top:10px}
 /* Bitácora del proyecto */
 .nota{border-left:3px solid var(--primary);padding:6px 10px;margin-top:8px;background:var(--fill);border-radius:0 var(--radius-sm) var(--radius-sm) 0}
 .nota-h{font-size:12px;color:var(--sub)} .nota-t{font-size:14px;white-space:pre-wrap;margin-top:2px}
+/* Facturación y entrega del proyecto */
+.fpasos{list-style:none;margin:6px 0 0;padding:0}
+.fpasos li{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+.fpasos li:last-child{border-bottom:0}
+.fnum{flex:0 0 26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:var(--fill);color:var(--sub)}
+.fpasos li.hecho .fnum{background:var(--ok);color:#fff}
+.fpasos li.hecho .ftxt b{color:var(--sub);font-weight:600}
+.ftxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ftxt b{font-size:14px;font-weight:600}
+.fnota{margin-top:10px} .fnota label{margin-top:0}
+.fnota-row{display:flex;gap:8px;align-items:center} .fnota-row input{flex:1}
+.fgpaso{display:flex;gap:8px;align-items:center;margin-top:8px}
+.fgcampo{margin-top:14px}
+.fgpaso input{flex:1;min-width:0} .fgpaso select{width:150px;flex:0 0 150px}
+.fgbtns{display:flex;gap:4px}
+.entlect{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px 24px}
+.entlect > div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.entlect span{font-size:12px;color:var(--sub)}
+.entlect > div > div{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.entform textarea{min-height:70px}
+@media (max-width:640px){ .fgpaso{flex-wrap:wrap} .fgpaso input{flex:1 1 calc(100% - 40px)} .fgpaso select{flex:1 1 auto;width:auto} .fnota-row{flex-wrap:wrap} .fpasos li{flex-wrap:wrap} .fpasos li .tiny{margin-left:38px} }
 /* Casillas en línea (equipo del proyecto, ingenieros de una orden) */
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 10px;border-radius:999px;background:var(--fill);font-size:13px;font-weight:500;color:var(--text);cursor:pointer}
@@ -708,9 +729,9 @@ function showGlobalError(context, err){
 let pendingConfirm = null;
 // Páginas: las principales van en la barra; las demás en el menú ☰ (cuando el usuario tiene más de 4).
 // Nombre corto de cada pestaña para pantallas angostas (celular).
-const TAB_CORTO = { form:"Registrar", resumen:"Resumen", misproyectos:"Mis proyectos", proyectos:"Proyectos", informes:"Informes" };
+const TAB_CORTO = { form:"Registrar", resumen:"Resumen", misproyectos:"Mis proyectos", proyectos:"Proyectos", informes:"Informes", facturacion:"Facturar" };
 function tabLabel(v, l){ return TAB_CORTO[v] && TAB_CORTO[v]!==l ? `<span class="tl-largo">${l}</span><span class="tl-corto" aria-hidden="true">${TAB_CORTO[v]}</span>` : l; }
-const MAIN_PAGES = [["form","Registrar / Mis actividades"],["misproyectos","Mis proyectos"],["resumen","Resumen general"],["proyectos","Proyectos"],["informes","Informes"]];
+const MAIN_PAGES = [["form","Registrar / Mis actividades"],["misproyectos","Mis proyectos"],["resumen","Resumen general"],["proyectos","Proyectos"],["informes","Informes"],["facturacion","Facturación"]];
 const MENU_PAGES = [["equipo","Equipo"],["compensatorios","Compensatorios"],["bonos","Bonos de campo"],["costos","Costos"],["usuarios","Usuarios y accesos"],["historial","Historial de cambios"]];
 let menuOpen = false;
 // Sesión: "cargando" | "fuera" (pantalla de inicio) | "dentro" (con al menos un rol) | "sinacceso" (cuenta sin roles)
@@ -747,6 +768,8 @@ const PUEDE = {
   "equipo.ver":      ["talento","gerencia"],
   "informes.gestion":["contabilidad","gerencia"],
   "informes.comp":   ["talento","contabilidad","gerencia"],
+  "fact.ver":        ["compras","talento","contabilidad","gerencia"],   // guías y pasos de facturación a clientes
+  "fact.editar":     ["compras","talento"],
   "admin":           []                                        // solo administradores
 };
 let misRoles = new Set();      // roles de la sesión actual
@@ -767,6 +790,7 @@ function paginasVisibles(){
   if(puede("resumen")) v.add("resumen");
   if(puede("proyectos.ver")) v.add("proyectos");
   if(puede("informes.gestion") || puede("informes.comp")) v.add("informes");
+  if(puede("fact.ver")) v.add("facturacion");
   if(isOwner || puede("equipo.ver")) v.add("equipo");
   if(puede("comp.ver")){ v.add("compensatorios"); v.add("bonos"); }
   if(puede("costos.ver")) v.add("costos");
@@ -786,6 +810,7 @@ function soloLectura(v){
   if(v==="resumen" || v==="equipo") return true;
   if(v==="compensatorios" || v==="bonos") return !puede("comp.editar");
   if(v==="costos") return !puede("costos.editar");
+  if(v==="facturacion") return !puede("fact.editar");
   return false;
 }
 // Nombre de los roles para la barra de sesión ("administrador", "contabilidad · gerencia"…).
@@ -806,11 +831,14 @@ const CAP_ACCION = {
   "ask-cierre":"admin", "confirm-cierre":"admin", "hist-reload":"admin",
   "cierre-save":"admin", "cierre-cifras":"admin", "ask-cierre-del":"admin", "confirm-cierre-del":"admin",
   "proj-informe":"gestion.ver",
+  "fact-paso":"fact.editar", "fact-nota":"fact.editar", "fact-guia-edit":"fact.editar", "fact-guia-save":"fact.editar", "fact-guia-add":"fact.editar",
+  "fact-guia-del":"fact.editar", "fact-guia-up":"fact.editar", "fact-guia-down":"fact.editar", "fact-guia-plantilla":"fact.editar",
   "gest-save":"admin", "gest-edit":"admin", "ask-del-gest":"admin", "confirm-del-gest":"admin",
   "usr-new":"admin", "usr-edit":"admin", "usr-save":"admin", "usr-resend":"admin", "ask-usr-remove":"admin", "confirm-usr-remove":"admin"
 };
 let authEmail = "";            // correo de la sesión actual
 let myEngineer = "";           // nombre del ingeniero ligado a la cuenta (usuarios con rol ingeniero que no son admin)
+let miNombreSesion = "";       // nombre que se guarda como autor (ficha.nombre, el ingeniero o el correo)
 let usuariosList = [];         // fichas de usuario [{email, nombre, roles, engineer}] (solo admin)
 let unsubUsuarios = null;
 let cierreHasta = "";          // config/cierre.hasta: los ingenieros no modifican registros con fecha <= esta
@@ -856,6 +884,16 @@ let projHoras = {};            // id -> {loading} | {rows,total,extra,n} | {erro
 let editingOrden = null;       // {proj, id} de la orden en edición
 let editandoDatos = null;      // id del proyecto cuyos datos están abiertos para editar (si no, la ficha los muestra en lectura)
 let editingViaje = null;       // {proj, orden, id|null} del viaje que se agrega o edita
+// Facturación a clientes
+let factGuias = {};            // facturacion_clientes/<cliente>: guía de cómo facturarle
+let factItems = {};            // facturacion_items/<proyecto> o <proyecto>__<orden>: pasos marcados
+let factCargada = false;
+let factSel = "";              // cliente abierto en la página Facturación
+let factEditGuia = null;       // borrador de la guía que se está editando
+// Entrega del proyecto (hoja de traspaso de los ingenieros)
+let entregas = {};             // proyecto_entrega/<proyecto>: null = no hay; sin clave = sin cargar
+let entregaSel = "";           // Mis proyectos: proyecto con la entrega abierta
+let entregaEdit = null;        // proyecto cuya entrega se está editando
 
 // Contenedor donde se dibuja toda la app.
 const app = document.getElementById("app");
@@ -960,7 +998,7 @@ function accesibilidad(){
 let ctxPrevio = "";            // pantalla/formulario del último dibujado
 let descartarEscrito = false;  // true: el próximo dibujado NO restaura (después de guardar con éxito)
 function contextoPantalla(){
-  return [authState, loginMode, view, projSel, usrEdit, editingId, editingOrden ? editingOrden.id : "", editingViaje ? editingViaje.orden+"/"+(editingViaje.id||"nuevo") : "", gestEdit ? gestEdit.id : "", selectedEngineer, selectedMonth].join("|");
+  return [authState, loginMode, view, projSel, usrEdit, editingId, editingOrden ? editingOrden.id : "", editingViaje ? editingViaje.orden+"/"+(editingViaje.id||"nuevo") : "", gestEdit ? gestEdit.id : "", selectedEngineer, selectedMonth, factSel, factEditGuia ? factEditGuia.key : "", entregaSel, entregaEdit||""].join("|");
 }
 // Identifica un campo: su id o, si no tiene, etiqueta + clase + atributos data-* + valor fijo (casillas).
 function claveCampo(el, vistos){
@@ -1028,7 +1066,7 @@ function renderPantalla(){
     </div>
     ${(view==='form'||view==='resumen'||view==='compensatorios'||view==='bonos'||view==='informes') ? `<div class="toolbar"><div class="monthbox"><label style="margin:0">Mes:</label><input type="month" id="month_sel" value="${selectedMonth}"></div></div>` : ""}
     ${ro ? `<div class="ronote">Solo consulta: tu usuario puede ver esta página pero no modificarla.</div><div class="ro">` : ""}
-    ${view==='form' ? renderForm() : view==='resumen' ? renderResumen() : view==='equipo' ? renderEquipo() : view==='compensatorios' ? renderCompensatorios() : view==='bonos' ? renderBonos() : view==='informes' ? renderInformes() : view==='costos' ? renderCostos() : view==='usuarios' ? renderUsuarios() : view==='historial' ? renderHistorial() : view==='misproyectos' ? renderMisProyectos() : renderProyectos()}
+    ${view==='form' ? renderForm() : view==='resumen' ? renderResumen() : view==='equipo' ? renderEquipo() : view==='compensatorios' ? renderCompensatorios() : view==='bonos' ? renderBonos() : view==='informes' ? renderInformes() : view==='costos' ? renderCostos() : view==='usuarios' ? renderUsuarios() : view==='historial' ? renderHistorial() : view==='misproyectos' ? renderMisProyectos() : view==='facturacion' ? renderFacturacion() : renderProyectos()}
     ${ro ? `</div>` : ""}
   `;
   // En las partes de solo consulta se bloquean los campos (los botones de modificar se ocultan con CSS).
@@ -1361,7 +1399,7 @@ function showMsg(text, type){
 function wireEvents(){
   document.querySelectorAll(".tab[data-tab], .menu-item[data-tab]").forEach(t=>{
     // Al cambiar de pestaña se limpia el último mensaje para que no aparezca fuera de contexto
-    t.onclick = ()=>{ view = t.dataset.tab; menuOpen = false; pendingConfirm = null; formMsg = ""; usrEdit = null; costosBorrador = {}; if(view==="historial") cargarHistorial(); else render(); if(view==="proyectos" || view==="informes") loadConsumoProyectos(); if(view==="misproyectos") loadMisHoras(); };
+    t.onclick = ()=>{ view = t.dataset.tab; menuOpen = false; pendingConfirm = null; formMsg = ""; usrEdit = null; costosBorrador = {}; if(view==="historial") cargarHistorial(); else render(); if(view==="proyectos" || view==="informes") loadConsumoProyectos(); if(view==="misproyectos"){ loadMisHoras(); cargarEntregasMias(); } };
   });
   const btnMenu = document.getElementById("btn_menu");
   if(btnMenu) btnMenu.onclick = (e)=>{ e.stopPropagation(); menuOpen = !menuOpen; render(); if(menuOpen){ const pr = document.querySelector(".menu-pop .menu-item"); if(pr) pr.focus(); } };
@@ -1619,7 +1657,28 @@ async function ejecutarAccion(act, ds){
   if(act === "proj-new"){ projSel = "__new__"; editingOrden = null; editingViaje = null; editandoDatos = null; pendingConfirm = null; formMsg = ""; render(); const el = document.getElementById("proj_detalle"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
   if(act === "proj-close"){ projSel = ""; editingOrden = null; editingViaje = null; editandoDatos = null; gestEdit = null; pendingConfirm = null; render(); return; }
   if(act === "proj-informe"){ await downloadInformeProyecto(ds.proj, ds.dinero==="1"); return; }
-  if(act === "mis-horas"){ misHoras = null; await loadMisHoras(); return; }
+  if(act === "mis-horas"){ misHoras = null; await loadMisHoras(); await cargarEntregasMias(); return; }
+  // --- Facturación ---
+  if(act === "fact-cliente"){ factSel = factSel===ds.cliente ? "" : ds.cliente; factEditGuia = null; render(); if(factSel){ const el = document.getElementById("fact_guia"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); } return; }
+  if(act === "fact-ir-guia"){ view = "facturacion"; factSel = ds.cliente; factEditGuia = null; render(); const el = document.getElementById("fact_guia"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if(act === "fact-guia-edit"){ abrirEdicionGuia(ds.cliente); return; }
+  if(act === "fact-guia-cancel"){ factEditGuia = null; descartarEscrito = true; render(); return; }
+  if(act === "fact-guia-plantilla"){ leerBorradorGuia(); factEditGuia.pasos = FACT_PLANTILLA.map(([texto,quien],i)=>({ id:nuevoIdPaso(i), texto, quien })); descartarEscrito = true; render(); return; }
+  if(act === "fact-guia-add"){ leerBorradorGuia(); factEditGuia.pasos.push({ id:nuevoIdPaso(factEditGuia.pasos.length), texto:"", quien:"Nosotros" }); descartarEscrito = true; render(); const el = document.getElementById("fgp_t_"+(factEditGuia.pasos.length-1)); if(el) el.focus(); return; }
+  if(act === "fact-guia-del" || act === "fact-guia-up" || act === "fact-guia-down"){
+    leerBorradorGuia(); const i = Number(ds.i), ps = factEditGuia.pasos;
+    if(act === "fact-guia-del") ps.splice(i,1);
+    else { const j = act === "fact-guia-up" ? i-1 : i+1; if(j>=0 && j<ps.length) [ps[i], ps[j]] = [ps[j], ps[i]]; }
+    descartarEscrito = true; render(); return;
+  }
+  if(act === "fact-guia-save"){ await guardarGuiaFact(); return; }
+  if(act === "fact-paso"){ await marcarPasoFact(ds.key, ds.paso); return; }
+  if(act === "fact-nota"){ await guardarNotaFact(ds.key); return; }
+  // --- Entrega del proyecto ---
+  if(act === "ent-open"){ entregaSel = entregaSel===ds.id ? "" : ds.id; entregaEdit = null; render(); if(entregaSel){ cargarEntrega(entregaSel); const el = document.getElementById("entrega_panel"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); } return; }
+  if(act === "ent-edit"){ const p = projectsList.find(x=>x.id===ds.id); if(!p || !puedeEditarEntrega(p)){ showMsg("Solo el líder y el equipo del proyecto pueden escribir la entrega.", "bad"); return; } entregaEdit = ds.id; render(); const el = document.getElementById("ent_estado"); if(el) el.focus(); return; }
+  if(act === "ent-cancel"){ entregaEdit = null; descartarEscrito = true; render(); return; }
+  if(act === "ent-save"){ await guardarEntrega(ds.id); return; }
   if(act === "proj-save"){ await saveProject(); return; }
   if(act === "proj-edit-datos"){ editandoDatos = projSel; pendingConfirm = null; render(); const el = document.getElementById("pf_cliente") || document.getElementById("pf_nombre"); if(el) el.focus(); return; }
   if(act === "proj-cancel-datos"){ editandoDatos = null; descartarEscrito = true; render(); return; }
@@ -1930,7 +1989,7 @@ function renderProyectos(){
   const ag = alertasGestion();
   ag.riesgos.forEach(({g})=>av(g.proyId, "bad", `riesgo alto: ${escH(String(g.descripcion||"").slice(0,60))}`));
   ag.cambios.forEach(({g})=>av(g.proyId, "warn", `cambio por cobrar${g.horas ? ` (+${fmtN(g.horas)} h)` : ""}`));
-  pendPago.forEach(p=>av(p.id, "warn", "pendiente de pago"));
+  pendPago.forEach(p=>{ const f = puede("fact.ver") ? resumenFactProyecto(p) : null; av(p.id, "warn", "pendiente de pago" + (f ? ` · facturación ${f}` : "")); });
   const alertas = [...porProy.values()]
     .sort((a,b)=>(RANGO[b.nivel]||0)-(RANGO[a.nivel]||0) || String(a.p.codigo).localeCompare(String(b.p.codigo), "es", {numeric:true}))
     .map(r=>`<li class="${r.nivel==="info" ? "" : r.nivel}"><span class="dot" aria-hidden="true"></span><span><a data-act="proj-open" data-id="${escH(r.p.id)}">${escH(r.p.codigo)} ${escH(r.p.cliente||"")}</a>: ${r.items.join(" · ")}</span></li>`);
@@ -2087,7 +2146,8 @@ function renderSeccionesProyecto(p){
     const res = !x ? ((p.ordenes||[]).length ? "sin valores" : "sin valor vendido") : x.sinTrm ? "falta la TRM" : x.cargando || x.error ? "…" : x.sinVenta ? "sin órdenes ejecutadas" : `margen ${fmtPct(x.margenRef)}${x.ordenes ? " de las órdenes" : x.pron ? " al cierre" : " a la fecha"}`;
     out += cbFold("sec-rent-"+p.id, secTitulo("Rentabilidad", res), renderProjRentab(p));
   }
-  if(puede("gestion.ver")) out += renderGestion(p) + renderCierreProyecto(p) + renderInformeProyecto(p);
+  if(puede("fact.ver") && tipoProy(p)!=="Interno") out += renderFactProyecto(p);
+  if(puede("gestion.ver")) out += renderGestion(p) + renderEntregaFold(p) + renderCierreProyecto(p) + renderInformeProyecto(p);
   return out;
 }
 
@@ -2267,11 +2327,18 @@ function renderMisProyectos(){
       <td data-label="Fechas">${escH(p.fechaInicio||"—")} → ${escH(p.fechaFin||"—")}</td>
       <td data-label="Líder y equipo"><div>${p.lider ? `<b>${escH(p.lider)}</b>` : `<span class="hint">Sin líder</span>`}${equipo.length ? `<div class="hint">${escH(equipo.join(", "))}</div>` : ""}</div></td>
       <td data-label="Mis horas">${!misHoras || misHoras.loading ? `<span class="hint">…</span>` : misHoras.error ? `<span class="hint">Sin datos</span>` : mh ? `<div>${fmtN(mh.horas)} h<div class="hint">${escH(mh.desde)} → ${escH(mh.hasta)}</div></div>` : "0 h"}</td>
-      <td data-label="Consumo del proyecto"><div>${cons}</div></td></tr>`;
+      <td data-label="Consumo del proyecto"><div>${cons}</div></td>
+      <td data-label="Entrega">${botonEntrega(p)}</td></tr>`;
   };
-  const cab = ["Proyecto","Mi rol","Estado","Fechas","Líder y equipo","Mis horas","Consumo del proyecto"];
+  const cab = ["Proyecto","Mi rol","Estado","Fechas","Líder y equipo","Mis horas","Consumo del proyecto","Entrega"];
   const activos = lista.filter(proyActivo), otros = lista.filter(p=>!proyActivo(p));
+  const pe = entregaSel ? lista.find(p=>p.id===entregaSel) : null;
   return `
+  ${pe ? `<div class="card" id="entrega_panel">
+    <div class="cbhead"><h3 style="margin:0">Entrega · ${escH(pe.codigo)} ${escH(pe.nombre||"")}</h3><button class="tiny" data-act="ent-open" data-id="${escH(pe.id)}">Cerrar</button></div>
+    <div class="admin-note">Lo que necesita saber otra persona para continuar el proyecto si tú no estás. La escriben el líder y el equipo; el administrador la ve en la ficha del proyecto.</div>
+    ${renderEntrega(pe)}
+  </div>` : ""}
   <div class="card">
     <div class="cbhead"><h3 style="margin:0">Mis proyectos</h3><button class="tiny" data-act="mis-horas">Actualizar</button></div>
     <div class="admin-note">Proyectos donde eres líder o haces parte del equipo. <b>Mis horas</b> son las que tú has registrado en cada uno. El <b>consumo del proyecto</b> suma las horas de todo el equipo contra el presupuesto de horas, con corte a la fecha que aparece debajo.</div>
@@ -2279,6 +2346,307 @@ function renderMisProyectos(){
     ${activos.length ? cbTable(cab, activos.map(fila).join("")) : `<div class="empty">${lista.length ? "No tienes proyectos activos asignados." : "Todavía no estás asignado a ningún proyecto. El administrador te asigna desde la ficha del proyecto."}</div>`}
     ${otros.length ? cbFold("mis-cerrados", secTitulo("Proyectos terminados o cancelados", String(otros.length)), cbTable(cab, otros.map(fila).join(""))) : ""}
     <div class="msg ${formMsg?formMsgType:""}" id="msgbox3" style="margin-top:10px">${escH(formMsg)}</div>
+  </div>`;
+}
+
+// ---------- Entrega del proyecto ----------
+// Hoja viva de traspaso (proyecto_entrega/<proyecto>): la escriben el líder y el equipo asignado; cada cambio queda en
+// el historial (los últimos 30) con fecha, autor y el texto anterior de lo que cambió. Nunca lleva contraseñas ni dinero.
+const ENTREGA_CAMPOS = [
+  ["estado","Estado actual","En qué va el proyecto hoy: qué está hecho y qué está en curso."],
+  ["pendientes","Qué falta","Tareas pendientes, próximos pasos y fechas comprometidas."],
+  ["archivos","Dónde están los archivos","Carpetas, rutas de red, repositorios y versión vigente de cada documento."],
+  ["contactos","Contactos del cliente","Nombre, cargo y teléfono o correo de con quién se habla."],
+  ["accesos","Accesos y equipos","Equipos, VPN, software y licencias que se usan. No escribas contraseñas aquí."],
+  ["notas","Notas","Cualquier otra cosa que deba saber quien continúe."]
+];
+const ENTREGA_MAX = 4000, ENTREGA_HIST = 30;
+function puedeEditarEntrega(p){ return isOwner || (!!myEngineer && (p.lider===myEngineer || (p.equipo||[]).includes(myEngineer))); }
+// Ingenieros: leen la entrega de cada proyecto asignado (no tienen permiso para leer toda la colección).
+async function cargarEntrega(id){
+  if(!db || id in entregas) return;
+  try{ const d = await db.doc("proyecto_entrega/"+id).get(); entregas[id] = d.exists ? d.data() : null; }
+  catch(err){ entregas[id] = { error: err.message||err.code }; }
+  if(view==="misproyectos" || view==="proyectos") render();
+}
+async function cargarEntregasMias(){
+  if(!db || !myEngineer || isOwner) return;
+  entregas = {};
+  await Promise.all(misProyectos().map(p=>cargarEntrega(p.id)));
+}
+function botonEntrega(p){
+  const e = entregas[p.id];
+  const txt = e && !e.error ? `<div class="hint">al ${escH((e.actualizadoEn||"").slice(0,10))}</div>` : "";
+  return `<div><button class="tiny" data-act="ent-open" data-id="${escH(p.id)}">${entregaSel===p.id ? "Cerrar" : e && !e.error ? "Ver entrega" : "Escribir"}</button>${txt}</div>`;
+}
+function renderEntrega(p){
+  if(!(p.id in entregas)){ cargarEntrega(p.id); return `<div class="hint">Cargando…</div>`; }
+  const e = entregas[p.id];
+  if(e && e.error) return `<div class="msg bad" style="display:block">No se pudo leer la entrega: ${escH(e.error)}</div>`;
+  const puedeEd = puedeEditarEntrega(p);
+  if(entregaEdit===p.id){
+    return `<div class="entform">
+      ${ENTREGA_CAMPOS.map(([k,l,h])=>`<label for="ent_${k}">${l}</label><div class="hint" style="margin-bottom:4px">${h}</div><textarea id="ent_${k}" maxlength="${ENTREGA_MAX}" rows="3">${escH((e && e[k])||"")}</textarea>`).join("")}
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="primary" data-act="ent-save" data-id="${escH(p.id)}" style="flex:1">Guardar entrega</button>
+        <button class="secondary" data-act="ent-cancel" style="flex:1">Cancelar</button>
+      </div></div>`;
+  }
+  const llenos = e ? ENTREGA_CAMPOS.filter(([k])=>String(e[k]||"").trim()) : [];
+  const nombre = k => (ENTREGA_CAMPOS.find(c=>c[0]===k)||[k,k])[1];
+  const hist = (e && e.historial) || [];
+  const histHtml = hist.map(h=>`<div class="nota"><div class="nota-h"><b>${escH((h.cuando||"").slice(0,10))}</b> · ${escH(h.por||"")} · cambió ${escH((h.campos||[]).map(nombre).join(", ").toLowerCase())}</div>
+      ${Object.keys(h.antes||{}).filter(k=>String(h.antes[k]||"").trim()).map(k=>`<div class="nota-t"><span class="hint">Antes, ${escH(nombre(k).toLowerCase())}:</span> ${escH(h.antes[k])}</div>`).join("")}</div>`).join("");
+  return `${llenos.length ? `<div class="entlect">${llenos.map(([k,l])=>`<div><span>${l}</span><div>${escH(e[k])}</div></div>`).join("")}</div>
+      <div class="hint" style="margin-top:8px">Última actualización: ${escH((e.actualizadoEn||"").slice(0,10))} · ${escH(e.actualizadoPor||"")}</div>`
+    : `<div class="hint">Todavía no hay entrega escrita.${puedeEd ? " Escribe en qué va el proyecto para que otra persona pueda continuarlo." : ""}</div>`}
+    ${puedeEd ? `<button class="secondary" data-act="ent-edit" data-id="${escH(p.id)}" style="width:auto;margin-top:10px">${llenos.length ? "Actualizar entrega" : "Escribir entrega"}</button>` : ""}
+    ${hist.length ? cbFold("ent-hist-"+p.id, secTitulo("Historial de cambios", pl(hist.length,"cambio","cambios")), histHtml) : ""}`;
+}
+function renderEntregaFold(p){
+  const e = entregas[p.id];
+  const res = !(p.id in entregas) ? "" : e && !e.error ? `actualizada ${escH((e.actualizadoEn||"").slice(0,10))} por ${escH(e.actualizadoPor||"")}` : "sin escribir";
+  return cbFold("sec-entrega-"+p.id, secTitulo("Entrega del proyecto", res), `<div class="hint" style="margin-bottom:8px">La escriben el líder y el equipo desde Mis proyectos, para que otra persona pueda continuar el trabajo.</div>` + renderEntrega(p));
+}
+async function guardarEntrega(id){
+  const p = projectsList.find(x=>x.id===id);
+  if(!p || !puedeEditarEntrega(p)){ showMsg("Solo el líder y el equipo del proyecto pueden escribir la entrega.", "bad"); return; }
+  const previo = entregas[id] && !entregas[id].error ? entregas[id] : null;
+  const nuevo = {}, antes = {}, campos = [];
+  ENTREGA_CAMPOS.forEach(([k])=>{
+    const el = document.getElementById("ent_"+k); const v = el ? el.value.trim().slice(0, ENTREGA_MAX) : String((previo && previo[k])||"");
+    nuevo[k] = v;
+    const ant = String((previo && previo[k])||"");
+    if(v !== ant){ campos.push(k); if(ant) antes[k] = ant; }
+  });
+  if(!campos.length){ entregaEdit = null; descartarEscrito = true; render(); showMsg("No hubo cambios en la entrega.", "ok"); return; }
+  const ahora = new Date().toISOString();
+  const historial = [{ cuando:ahora, por:miNombreSesion, campos, antes }].concat((previo && previo.historial) || []).slice(0, ENTREGA_HIST);
+  const doc = { proyId:id, codigo:String(p.codigo||""), ...nuevo, actualizadoPor:miNombreSesion, actualizadoEn:ahora, historial };
+  try{
+    await db.doc("proyecto_entrega/"+id).set(doc);
+    entregas[id] = doc; entregaEdit = null;
+    showMsg("Entrega guardada.", "ok");
+  }catch(err){ showMsg("No se pudo guardar la entrega: " + (err.message||err.code), "bad"); }
+}
+
+// ---------- Facturación a clientes ----------
+// Guía por cliente (facturacion_clientes/<cliente>): quién hace el acta, qué documentos se envían, dónde se radica y los
+// pasos en orden. Cada proyecto (o cada orden, si el proyecto se maneja por órdenes) marca sus pasos en
+// facturacion_items/<proyecto>[__<orden>]. Compras y talento humano las gestionan; contabilidad y gerencia las consultan.
+// No guarda valores de dinero.
+const FACT_QUIEN = ["Nosotros","El cliente"];
+const FACT_PLANTILLA = [
+  ["Elaborar el acta de entrega o de recibo a satisfacción","Nosotros"],
+  ["Firma del acta por el cliente","El cliente"],
+  ["Solicitar la HES, entrada de almacén o aprobación en su sistema","Nosotros"],
+  ["Emitir la factura electrónica","Nosotros"],
+  ["Enviar la factura con sus soportes","Nosotros"],
+  ["Radicar y confirmar que la recibieron","Nosotros"],
+  ["Pago recibido","El cliente"]
+];
+const FACT_CAMPOS = [
+  ["actaQuien","¿Quién elabora el acta?","sel"],
+  ["actaFirma","¿Quién la firma por parte del cliente?","txt","Ej: Interventor del contrato, ing. residente"],
+  ["documentos","Documentos que acompañan la factura","area","Ej: Acta firmada, HES, informe técnico, planilla de seguridad social, certificado bancario"],
+  ["radicacion","Dónde y cómo se radica","area","Ej: Portal de proveedores (Ariba), correo facturas@cliente.com con copia al interventor"],
+  ["contacto","Contacto de facturación del cliente","txt","Nombre, cargo, correo o teléfono"],
+  ["plazo","Fechas de corte y plazo de pago","txt","Ej: Radicar antes del día 20 · pago a 60 días"],
+  ["notas","Notas y recomendaciones","area","Lo que hay que tener en cuenta con este cliente"]
+];
+function clienteKey(c){ return sanitizeId(String(c||"").trim().toUpperCase()); }
+function guiaDe(cliente){ return factGuias[clienteKey(cliente)] || null; }
+function nuevoIdPaso(i){ return "p" + Date.now().toString(36) + (i||0); }
+function clientesFacturables(){
+  const m = new Map();
+  projectsList.filter(p=>tipoProy(p)!=="Interno" && String(p.cliente||"").trim()).forEach(p=>{
+    const k = clienteKey(p.cliente);
+    const r = m.get(k) || { key:k, cliente:String(p.cliente).trim().toUpperCase(), activos:0, total:0 };
+    r.total++; if(proyActivo(p)) r.activos++; m.set(k, r);
+  });
+  Object.entries(factGuias).forEach(([k,g])=>{ if(!m.has(k)) m.set(k, { key:k, cliente:g.cliente||k, activos:0, total:0 }); });
+  return [...m.values()].sort((a,b)=>b.activos-a.activos || a.cliente.localeCompare(b.cliente, "es"));
+}
+// Lo que se factura de un proyecto: cada orden vigente, o el proyecto completo si no tiene órdenes.
+function itemsFacturacion(p){
+  if(tipoProy(p)==="Interno") return [];
+  const ords = ordenesVigentes(p);
+  if(ords.length) return ords.map(o=>({ key:p.id+"__"+o.id, p, orden:o, titulo:o.numero||"Orden sin número",
+    fase: o.estado==="Ejecutada pendiente de pago" ? "listo" : ORDEN_ABIERTA.includes(o.estado) && proyActivo(p) ? "curso" : "cerrado" }));
+  const est = estadoProy(p);
+  return [{ key:p.id, p, orden:null, titulo:"", fase: est==="Ejecutado pendiente de pago" ? "listo" : proyActivo(p) ? "curso" : "cerrado" }];
+}
+function progresoFact(it){
+  const g = guiaDe(it.p.cliente), pasos = g ? (g.pasos||[]) : [];
+  const fi = factItems[it.key] || {}, marcas = fi.pasos || {};
+  const hechos = pasos.filter(x=>marcas[x.id]).length;
+  const sig = pasos.find(x=>!marcas[x.id]);
+  return { g, pasos, marcas, nota: fi.nota||"", hechos, total:pasos.length, completo: pasos.length>0 && hechos===pasos.length, sig };
+}
+function badgeFact(pr){
+  if(!pr.g || !pr.total) return `<span class="hint">sin guía</span>`;
+  return `<span class="badge ${pr.completo ? "b-comp" : pr.hechos ? "b-pend" : "b-curso"}">${pr.hechos}/${pr.total}</span>`;
+}
+// Resumen corto para los avisos de Proyectos ("3 de 7 pasos · sigue: Radicar…").
+function resumenFactProyecto(p){
+  const its = itemsFacturacion(p).filter(it=>it.fase==="listo");
+  if(!its.length) return "";
+  const prs = its.map(progresoFact);
+  if(prs.some(pr=>!pr.g || !pr.total)) return "sin guía del cliente";
+  const pend = prs.filter(pr=>!pr.completo);
+  if(!pend.length) return "pasos completos";
+  const pr = pend[0];
+  return `${pr.hechos} de ${pr.total} pasos · sigue: ${escH(pr.sig.texto)}`;
+}
+function renderChecklistFact(it){
+  const pr = progresoFact(it), edita = puede("fact.editar");
+  if(!pr.g || !pr.total) return `<div class="hint">${escH(it.p.cliente||"Este cliente")} todavía no tiene guía de facturación. <a data-act="fact-ir-guia" data-cliente="${escH(clienteKey(it.p.cliente))}">${edita ? "Crear la guía" : "Ver guías"}</a></div>`;
+  const filas = pr.pasos.map((x,i)=>{
+    const m = pr.marcas[x.id];
+    return `<li class="${m ? "hecho" : ""}"><span class="fnum" aria-hidden="true">${m ? "✓" : i+1}</span>
+      <div class="ftxt"><b>${escH(x.texto)}</b><span class="hint">${escH(x.quien||"")}${m ? ` · hecho el ${escH(m.fecha||"")} por ${escH(m.por||"")}` : ""}</span></div>
+      ${edita ? `<button class="tiny" data-act="fact-paso" data-key="${escH(it.key)}" data-paso="${escH(x.id)}">${m ? "Desmarcar" : "Marcar hecho"}</button>` : ""}</li>`;
+  }).join("");
+  const nid = "fn_" + it.key.replace(/[^\w-]/g,"_");
+  return `<ol class="fpasos">${filas}</ol>
+    ${edita ? `<div class="fnota"><label for="${nid}">Nota de esta facturación</label><div class="fnota-row"><input id="${nid}" maxlength="300" value="${escH(pr.nota)}" placeholder="Ej: Factura FE-1234 radicada en el portal; el interventor pidió corregir el acta"><button class="tiny" data-act="fact-nota" data-key="${escH(it.key)}">Guardar nota</button></div></div>`
+      : pr.nota ? `<div class="hint" style="margin-top:6px">Nota: ${escH(pr.nota)}</div>` : ""}
+    <div class="hint" style="margin-top:6px"><a data-act="fact-ir-guia" data-cliente="${escH(clienteKey(it.p.cliente))}">Ver la guía de ${escH(it.p.cliente||"")}</a></div>`;
+}
+function tituloItemFact(it, conProyecto){
+  const pr = progresoFact(it);
+  return `${conProyecto ? `<b>${escH(it.p.codigo)}</b> ${escH(it.p.nombre||it.p.cliente||"")}${it.orden ? " · " : ""}` : ""}${it.orden ? escH(it.titulo) : conProyecto ? "" : "Proyecto completo"} ${badgeFact(pr)}${pr.sig && !pr.completo ? ` <span class="secres">· sigue: ${escH(pr.sig.texto)}</span>` : ""}`;
+}
+// Sección "Facturación" en la ficha del proyecto.
+function renderFactProyecto(p){
+  const its = itemsFacturacion(p);
+  if(!its.length) return "";
+  const prs = its.map(progresoFact);
+  const g = guiaDe(p.cliente);
+  const res = !g || !(g.pasos||[]).length ? "sin guía del cliente" : its.length===1 ? `${prs[0].hechos} de ${prs[0].total} pasos` : `${pl(prs.filter(x=>x.completo).length,"orden completa","órdenes completas")} de ${its.length}`;
+  const cuerpo = its.length===1 ? renderChecklistFact(its[0])
+    : its.map(it=>cbFold("fact-it-"+it.key, tituloItemFact(it, false), renderChecklistFact(it))).join("");
+  return cbFold("sec-fact-"+p.id, secTitulo("Facturación", res), cuerpo);
+}
+function abrirEdicionGuia(key){
+  const g = factGuias[key] || null;
+  const cl = clientesFacturables().find(c=>c.key===key);
+  factEditGuia = { key, cliente: (g && g.cliente) || (cl && cl.cliente) || key,
+    pasos: g && (g.pasos||[]).length ? g.pasos.map(x=>({ ...x })) : FACT_PLANTILLA.map(([texto,quien],i)=>({ id:nuevoIdPaso(i), texto, quien })) };
+  FACT_CAMPOS.forEach(([k])=>{ factEditGuia[k] = (g && g[k]) || ""; });
+  descartarEscrito = true; render();
+  const el = document.getElementById("fact_guia"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
+}
+// Pasa lo escrito en el formulario de la guía al borrador (antes de agregar, quitar o mover pasos).
+function leerBorradorGuia(){
+  if(!factEditGuia) return;
+  FACT_CAMPOS.forEach(([k])=>{ const el = document.getElementById("fg_"+k); if(el) factEditGuia[k] = el.value; });
+  factEditGuia.pasos.forEach((x,i)=>{ const t = document.getElementById("fgp_t_"+i), q = document.getElementById("fgp_q_"+i); if(t) x.texto = t.value; if(q) x.quien = q.value; });
+}
+async function guardarGuiaFact(){
+  if(!factEditGuia) return;
+  leerBorradorGuia();
+  const pasos = factEditGuia.pasos.map(x=>({ id:x.id, texto:String(x.texto||"").trim().slice(0,200), quien:FACT_QUIEN.includes(x.quien) ? x.quien : "Nosotros" })).filter(x=>x.texto);
+  if(!pasos.length){ showMsg("Escribe al menos un paso de la facturación.", "bad"); return; }
+  const doc = { cliente:factEditGuia.cliente, pasos, actualizadoPor:miNombreSesion, actualizadoEn:new Date().toISOString() };
+  FACT_CAMPOS.forEach(([k])=>{ doc[k] = String(factEditGuia[k]||"").trim().slice(0,2000); });
+  try{
+    await db.doc("facturacion_clientes/"+factEditGuia.key).set(doc);
+    factEditGuia = null;
+    showMsg("Guía de facturación guardada.", "ok");
+  }catch(err){ showMsg("No se pudo guardar la guía: " + (err.message||err.code), "bad"); }
+}
+function itemPorKey(key){
+  for(const p of projectsList){ const it = itemsFacturacion(p).find(x=>x.key===key); if(it) return it; }
+  return null;
+}
+function docItemFact(it, cambios){
+  const previo = factItems[it.key] || {};
+  return { proyId:it.p.id, ordenId: it.orden ? it.orden.id : null, cliente:String(it.p.cliente||"").trim().toUpperCase(),
+    pasos: previo.pasos || {}, nota: previo.nota || "", ...cambios, actualizadoPor:miNombreSesion, actualizadoEn:new Date().toISOString() };
+}
+async function marcarPasoFact(key, pasoId){
+  const it = itemPorKey(key); if(!it) return;
+  const pasos = { ...((factItems[key]||{}).pasos || {}) };
+  const quitar = !!pasos[pasoId];
+  if(quitar) delete pasos[pasoId]; else pasos[pasoId] = { fecha:todayStr(), por:miNombreSesion };
+  try{ await db.doc("facturacion_items/"+key).set(docItemFact(it, { pasos })); }
+  catch(err){ showMsg("No se pudo marcar el paso: " + (err.message||err.code), "bad"); }
+}
+async function guardarNotaFact(key){
+  const it = itemPorKey(key); if(!it) return;
+  const el = document.getElementById("fn_" + key.replace(/[^\w-]/g,"_"));
+  const nota = el ? el.value.trim().slice(0,300) : "";
+  try{ await db.doc("facturacion_items/"+key).set(docItemFact(it, { nota })); showMsg("Nota guardada.", "ok"); }
+  catch(err){ showMsg("No se pudo guardar la nota: " + (err.message||err.code), "bad"); }
+}
+function renderGuiaLectura(c){
+  const g = factGuias[c.key] || null, edita = puede("fact.editar");
+  if(!g) return `<div class="hint">${escH(c.cliente)} todavía no tiene guía de facturación.</div>
+    ${edita ? `<button class="primary" data-act="fact-guia-edit" data-cliente="${escH(c.key)}" style="width:auto;margin-top:10px">Crear la guía</button>` : ""}`;
+  const datos = FACT_CAMPOS.filter(([k])=>String(g[k]||"").trim());
+  return `${datos.length ? `<div class="entlect">${datos.map(([k,l])=>`<div><span>${l}</span><div>${escH(g[k])}</div></div>`).join("")}</div>` : ""}
+    <h4 class="fgrupo" style="margin-top:16px">Pasos para facturar</h4>
+    <ol class="fpasos">${(g.pasos||[]).map((x,i)=>`<li><span class="fnum" aria-hidden="true">${i+1}</span><div class="ftxt"><b>${escH(x.texto)}</b><span class="hint">${escH(x.quien||"")}</span></div></li>`).join("")}</ol>
+    <div class="hint" style="margin-top:8px">Actualizada el ${escH((g.actualizadoEn||"").slice(0,10))} por ${escH(g.actualizadoPor||"")}</div>
+    ${edita ? `<button class="secondary" data-act="fact-guia-edit" data-cliente="${escH(c.key)}" style="width:auto;margin-top:10px">Editar guía</button>` : ""}`;
+}
+function renderGuiaForm(){
+  const b = factEditGuia;
+  const campo = ([k,l,t,ph])=> t==="sel"
+    ? `<label for="fg_${k}">${l}</label><select id="fg_${k}"><option value="">— Sin definir —</option>${selOpts(FACT_QUIEN, b[k])}</select>`
+    : t==="area" ? `<label for="fg_${k}">${l}</label><textarea id="fg_${k}" maxlength="2000" rows="2" placeholder="${escH(ph||"")}">${escH(b[k]||"")}</textarea>`
+    : `<label for="fg_${k}">${l}</label><input id="fg_${k}" maxlength="2000" value="${escH(b[k]||"")}" placeholder="${escH(ph||"")}">`;
+  const pasos = b.pasos.map((x,i)=>`<div class="fgpaso">
+      <span class="fnum" aria-hidden="true">${i+1}</span>
+      <input id="fgp_t_${i}" maxlength="200" value="${escH(x.texto)}" aria-label="Paso ${i+1}" placeholder="Qué se hace en este paso">
+      <select id="fgp_q_${i}" aria-label="Quién hace el paso ${i+1}">${selOpts(FACT_QUIEN, x.quien)}</select>
+      <span class="fgbtns"><button class="tiny" data-act="fact-guia-up" data-i="${i}" ${i===0?"disabled":""} aria-label="Subir paso ${i+1}">↑</button><button class="tiny" data-act="fact-guia-down" data-i="${i}" ${i===b.pasos.length-1?"disabled":""} aria-label="Bajar paso ${i+1}">↓</button><button class="tiny bad" data-act="fact-guia-del" data-i="${i}" aria-label="Quitar paso ${i+1}">Quitar</button></span>
+    </div>`).join("");
+  return `<div class="row2"><div>${campo(FACT_CAMPOS[0])}</div><div>${campo(FACT_CAMPOS[1])}</div></div>
+    ${FACT_CAMPOS.slice(2).map(c=>`<div class="fgcampo">${campo(c)}</div>`).join("")}
+    <h4 class="fgrupo" style="margin-top:18px">Pasos para facturar, en orden</h4>
+    <div class="hint" style="margin-bottom:8px">Cada proyecto u orden de ${escH(b.cliente)} marcará estos pasos a medida que se cumplan.</div>
+    ${pasos || `<div class="hint">Sin pasos.</div>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="secondary" data-act="fact-guia-add" style="width:auto">+ Agregar paso</button><button class="tiny" data-act="fact-guia-plantilla">Reemplazar por la plantilla</button></div>
+    <div style="display:flex;gap:8px;margin-top:18px">
+      <button class="primary" data-act="fact-guia-save" style="flex:1">Guardar guía</button>
+      <button class="secondary" data-act="fact-guia-cancel" style="flex:1">Cancelar</button>
+    </div>`;
+}
+// Página Facturación: lo que está listo para facturar, lo que está en curso y las guías por cliente.
+function renderFacturacion(){
+  const items = projectsList.flatMap(itemsFacturacion).map(it=>({ it, pr:progresoFact(it) }));
+  const orden = (a,b)=> String(b.it.p.codigo).localeCompare(String(a.it.p.codigo), "es", {numeric:true});
+  const listos = items.filter(x=>x.it.fase==="listo" && !x.pr.completo).sort(orden);
+  const curso = items.filter(x=>x.it.fase==="curso" && !x.pr.completo).sort(orden);
+  const completos = items.filter(x=>x.pr.completo).sort(orden);
+  const bloque = x=> cbFold("fact-it-"+x.it.key, tituloItemFact(x.it, true), renderChecklistFact(x.it));
+  const clientes = clientesFacturables();
+  const sel = clientes.find(c=>c.key===factSel);
+  const filasCl = clientes.map(c=>{ const g = factGuias[c.key];
+    return `<tr class="prow ${c.key===factSel ? "psel" : ""}" data-act="fact-cliente" data-cliente="${escH(c.key)}">
+      <td data-label="Cliente"><b>${escH(c.cliente)}</b></td>
+      <td data-label="Guía">${g && (g.pasos||[]).length ? pl(g.pasos.length,"paso","pasos") : `<span class="hint">Sin guía</span>`}</td>
+      <td data-label="Acta la hace">${g && g.actaQuien ? escH(g.actaQuien) : `<span class="hint">—</span>`}</td>
+      <td data-label="Proyectos activos">${c.activos || `<span class="hint">—</span>`}</td></tr>`; }).join("");
+  return `
+  ${sel ? `<div class="card" id="fact_guia">
+    <div class="cbhead"><h3 style="margin:0">Guía de facturación · ${escH(sel.cliente)}</h3><button class="tiny" data-act="fact-cliente" data-cliente="${escH(sel.key)}">Cerrar</button></div>
+    ${factEditGuia && factEditGuia.key===sel.key ? renderGuiaForm() : renderGuiaLectura(sel)}
+  </div>` : ""}
+  <div class="card">
+    <h3 style="margin-top:0">Por facturar</h3>
+    <div class="admin-note">Proyectos y órdenes en <b>Ejecutado pendiente de pago</b>. Marca cada paso cuando se cumpla; los pasos salen de la guía del cliente.</div>
+    ${!factCargada ? `<div class="hint">Cargando…</div>` : listos.length ? listos.map(bloque).join("") : `<div class="empty">No hay nada pendiente por facturar.</div>`}
+    ${curso.length ? cbFold("fact-curso", secTitulo("En ejecución", pl(curso.length,"proyecto u orden","proyectos u órdenes")), `<div class="hint" style="margin-bottom:6px">Se pueden ir adelantando pasos, como el acta.</div>` + curso.map(bloque).join("")) : ""}
+    ${completos.length ? cbFold("fact-completos", secTitulo("Facturación completa", String(completos.length)), completos.map(bloque).join("")) : ""}
+    <div class="msg ${formMsg?formMsgType:""}" id="msgbox3" style="margin-top:10px">${escH(formMsg)}</div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Guías por cliente</h3>
+    <div class="admin-note">Cómo se le factura a cada cliente: quién hace el acta, qué documentos se envían, dónde se radica y los pasos en orden.${puede("fact.editar") ? " Toca un cliente para ver o editar su guía." : ""}</div>
+    ${filasCl ? cbTable(["Cliente","Guía","Acta la hace","Proyectos activos"], filasCl) : `<div class="empty">Todavía no hay clientes en los proyectos.</div>`}
   </div>`;
 }
 
@@ -2995,6 +3363,8 @@ function consumoGeneral(p){
   return { pres, horas:h.total, pct, disponible: pres.horas - h.total,
     nivel: pct > 100 ? "bad" : pct >= PRES_ALERTA_PCT ? "warn" : "ok" };
 }
+// Unidad del consumo: los contratos y servicios por órdenes se miden en días de campo; el resto en horas.
+const uniC = c => c && c.unidad==="d" ? " días" : " h";
 const NIVEL_TXT = { ok:"En presupuesto", warn:"Cerca del límite", bad:"Sobre presupuesto" };
 const NIVEL_BADGE = { ok:"b-comp", warn:"b-pend", bad:"b-bloq" };
 // Etiqueta corta del consumo para las tablas: "62 % · 74 / 120 h".
@@ -3106,9 +3476,9 @@ function renderInformes(){
   const consRows = lista.map(({p,c})=>`<tr class="prow" data-act="inf-proj" data-id="${escH(p.id)}">
       <td data-label="Proyecto"><b>${escH(p.codigo)}</b> ${escH(p.nombre||"")}</td>
       <td data-label="Estado"><span class="badge ${ESTADO_PROY_BADGE[estadoProy(p)]||"b-curso"}">${escH(estadoProy(p))}</span></td>
-      <td data-label="Presupuesto">${fmtN(c.pres.horas)} h${c.pres.fuente==="órdenes"?' <span class="hint">(órdenes)</span>':""}</td>
-      <td data-label="Consumido">${c.cargando||c.error ? "…" : fmtN(c.horas)+" h"}</td>
-      <td data-label="Disponible">${c.cargando||c.error ? "…" : fmtN(c.disponible)+" h"}</td>
+      <td data-label="Presupuesto">${c.sinAbiertas ? "—" : fmtN(c.pres.horas)+uniC(c)}</td>
+      <td data-label="Consumido">${c.sinAbiertas ? "—" : c.cargando||c.error ? "…" : fmtN(c.horas)+uniC(c)}</td>
+      <td data-label="Disponible">${c.sinAbiertas ? "—" : c.cargando||c.error ? "…" : fmtN(c.disponible)+uniC(c)}</td>
       <td data-label="Consumo">${consumoBadge(p)}</td></tr>`).join("");
   const nBad = lista.filter(x=>x.c && x.c.nivel==="bad").length, nWarn = lista.filter(x=>x.c && x.c.nivel==="warn").length;
   return `
@@ -4381,6 +4751,7 @@ function stopCompData(){
   compUnsubs.forEach(u=>{ try{ u && u(); }catch(e){} });
   compUnsubs = [];
   compEntries = []; campoEntries = []; compAjustes = {}; campoPagos = {}; compSaldos = {};
+  factGuias = {}; factItems = {}; factCargada = false;
   costosCfg = null; costosIng = {}; gastos = []; finanzas = {}; gestion = []; gestEdit = null; gestionCargada = false; notasMigradas = false; costosCargado = false; costosBorrador = {};
   compLoaded = {comp:false, campo:false};
 }
@@ -4421,6 +4792,15 @@ function subscribeCompData(){
   if(verCostos) compUnsubs.push(db.collection("proyecto_finanzas").limit(5000)
     .onSnapshot(snap=>{ finanzas = toMap(snap); rrCostos(); if(view==="proyectos" || view==="informes") loadConsumoProyectos(); },
       err=>showGlobalError("Rentabilidad de proyectos (revisa las reglas de Firestore)", err)));
+  // Facturación a clientes: guías por cliente y pasos marcados por proyecto u orden.
+  const rrFact = ()=>{ if(view==="facturacion" || view==="proyectos") render(); };
+  if(puede("fact.ver")) compUnsubs.push(db.collection("facturacion_clientes").limit(1000)
+    .onSnapshot(snap=>{ factGuias = toMap(snap); factCargada = true; rrFact(); }, err=>showGlobalError("Guías de facturación (revisa las reglas de Firestore)", err)));
+  if(puede("fact.ver")) compUnsubs.push(db.collection("facturacion_items").limit(5000)
+    .onSnapshot(snap=>{ factItems = toMap(snap); revisarLimite("Pasos de facturación", snap.docs.length, 5000); rrFact(); }, err=>showGlobalError("Pasos de facturación (revisa las reglas de Firestore)", err)));
+  // Entregas de los proyectos: administradores, contabilidad y gerencia las leen todas (los ingenieros, solo las suyas, en Mis proyectos).
+  if(puede("gestion.ver")) compUnsubs.push(db.collection("proyecto_entrega").limit(5000)
+    .onSnapshot(snap=>{ const m = {}; snap.docs.forEach(d=>{ m[d.id] = d.data(); }); entregas = m; if(view==="proyectos") render(); }, err=>showGlobalError("Entregas de proyectos (revisa las reglas de Firestore)", err)));
   if(verComp) compUnsubs.push(db.collection("comp_saldos").limit(500)
     .onSnapshot(snap=>{ compSaldos = toMap(snap); rr(); }, err=>showGlobalError("Saldos iniciales (revisa las reglas de Firestore)", err)));
 }
@@ -4806,7 +5186,7 @@ async function downloadWordReport(){
   body += hd(`${nS.riesgos}. Riesgos y alertas`);
   const riesgos = [];
   r.bloqueos.forEach(d=>riesgos.push(["Bloqueo", `${d.fecha} · ${d.engineer} · ${d.proyecto||"—"}: ${d.obs||d.detalle||d.actividad||""}`]));
-  al.sobre.forEach(({p,c})=>riesgos.push([c.nivel==="bad" ? "Sobre presupuesto" : "Cerca del límite", `${p.codigo} - ${p.nombre||""}: ${fmtN(c.horas)} de ${fmtN(c.pres.horas)} h (${Math.round(c.pct)}%)`]));
+  al.sobre.forEach(({p,c})=>riesgos.push([c.nivel==="bad" ? "Sobre presupuesto" : "Cerca del límite", `${p.codigo} - ${p.nombre||""}: ${fmtN(c.horas)} de ${fmtN(c.pres.horas)}${uniC(c)} (${Math.round(c.pct)}%)`]));
   al.vencen.forEach(p=>{ const d = diasHasta(p.fechaFin); riesgos.push(["Contrato por vencer", `${p.codigo} - ${p.nombre||p.cliente||""}: ${d<0 ? "venció el" : "vence el"} ${p.fechaFin}${d>=0 ? ` (${d} días)` : ""}`]); });
   al.pendPago.forEach(p=>riesgos.push(["Pendiente de pago", `${p.codigo} - ${p.nombre||p.cliente||""}`]));
   ar.margen.forEach(({p,x})=>riesgos.push([x.nivel==="bad" ? "Margen en riesgo" : "Margen bajo", `${p.codigo} - ${p.nombre||""}: margen ${x.pron ? "pronosticado al cierre" : "a la fecha"} ${Math.round(x.margenRef)}%`]));
@@ -5191,7 +5571,8 @@ async function onSesion(){
   const u = window.__firebaseAuth.currentUser();
   stopAllSubs();
   menuOpen = false; view = "form"; usrEdit = null;
-  isOwner = false; myEngineer = ""; misRoles = new Set();
+  isOwner = false; myEngineer = ""; misRoles = new Set(); miNombreSesion = "";
+  factSel = ""; factEditGuia = null; entregaSel = ""; entregaEdit = null; entregas = {};
   if(!u){ authState = "fuera"; authEmail = ""; render(); return; }
   if(sesionVencida()){ await cerrarPorInactividad(); return; }   // sesión guardada de hace más de 8 horas sin uso
   ultimaMarca = 0; marcarActividad();
@@ -5211,6 +5592,8 @@ async function onSesion(){
     if(!myEngineer) misRoles.delete("ingeniero");
   }
   if(!misRoles.size){ authState = "sinacceso"; render(); return; }
+  miNombreSesion = myEngineer || (ficha && (ficha.nombre || ficha.engineer))
+    || u.email.split("@")[0].split(/[._-]+/).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join(" ");
   authState = "dentro";
   if(myEngineer) selectedEngineer = myEngineer;
   subscribeCompData();
