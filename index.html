@@ -5255,8 +5255,10 @@ async function downloadWordAnual(){
   showMsg(`Preparando el informe anual ${Y}…`, "ok");
   let regs;
   try{
-    const snap = await db.collection("activities").where("fecha",">=",ini).where("fecha","<=",fin).limit(20000).get();
-    regs = snap.docs.map(d=>({ _id:d.id, ...d.data() }));
+    // Firestore permite máximo 10.000 documentos por consulta: se lee mes por mes.
+    const snaps = await Promise.all(Array.from({length:12}, (_,i)=>{ const mm = `${Y}-${String(i+1).padStart(2,"0")}`, rg = monthRange(mm);
+      return db.collection("activities").where("fecha",">=",rg.start).where("fecha","<=",rg.end).limit(10000).get(); }));
+    regs = snaps.flatMap(sn=>sn.docs.map(d=>({ _id:d.id, ...d.data() })));
   }catch(err){ showMsg("No se pudieron leer los registros del año: " + (err.message||err.code), "bad"); return; }
   await loadConsumoProyectos();
   const conCostos = puede("costos.ver");
@@ -5318,9 +5320,20 @@ async function downloadWordAnual(){
     const primerMes = conDatos[0].ym, ultimoMes = conDatos[conDatos.length-1].ym;
     if(primerMes !== Y+"-01" || conDatos.length < 12) body += nota(`El informe cubre lo registrado en Nexo: ${conDatos.length === 1 ? `solo ${monthLabel(primerMes)}` : `de ${monthLabel(primerMes)} a ${monthLabel(ultimoMes)}`}${conDatos.length < (Number(ultimoMes.slice(5))-Number(primerMes.slice(5))+1) ? " (algunos meses intermedios sin registros)" : ""}. Los meses sin registros no se cuentan en los promedios.`);
 
-    // 1. Resumen del año
+    // 1. Resumen del año: primero el balance en prosa (cómo le fue al área) y luego los indicadores
     body += hd(`${nS.res}. Resumen del año`);
     const nP = proys.filter(p=>p.categoria==="Proyecto").length, nSv = proys.filter(p=>p.categoria==="Servicio").length;
+    const terminados = proys.filter(p=>p.proyecto && ["Cerrado","Ejecutado pendiente de pago"].includes(estadoProy(p.proyecto)));
+    const enCurso = proys.filter(p=>p.proyecto && proyActivo(p.proyecto) && !terminados.includes(p));
+    const mTop = conDatos.slice().sort((a,b)=>b.r.totalHoras-a.r.totalHoras)[0];
+    const bal = [];
+    bal.push(`En ${Y} el Área de Proyectos registró ${h1(rY.totalHoras)} de trabajo con ${pl(rY.porEng.filter(e=>e.n>0).length,"colaborador","colaboradores")}; el ${pctTxt(uY.pct)} se dedicó a proyectos y servicios facturables.`);
+    if(proys.length) bal.push(`Atendió ${pl(nP,"proyecto","proyectos")} y ${pl(nSv,"servicio","servicios")} para ${pl(clientes.length,"cliente","clientes")}${clientes.length ? `; ${clientes.slice(0,2).map(c=>c.cliente).join(" y ")} ${clientes.length>1 ? "fueron los clientes" : "fue el cliente"} con más horas` : ""}. ${terminados.length ? `${pl(terminados.length,"quedó terminado","quedaron terminados")} (${terminados.map(p=>p.codigo).join(", ")})` : "Ninguno quedó terminado"}${enCurso.length ? ` y ${pl(enCurso.length,"sigue","siguen")} en curso` : ""}.`);
+    if(diasCampoTot) bal.push(`El equipo estuvo ${pl(diasCampoTot,"día","días")} en campo${movTot ? ` en ${pl(movTot,"movilización","movilizaciones")}` : ""}${totalExtra ? ` y sumó ${h1(totalExtra)} extra` : ""}.`);
+    if(mTop && conDatos.length > 1) bal.push(`El mes de mayor carga fue ${monthLabel(mTop.ym)} con ${h1(mTop.r.totalHoras)}.`);
+    if(cm && cm.total) bal.push(`El costo del área en el año fue ${fmtCOP(cm.total)}, de los cuales el ${Math.round(cm.noFacturable/cm.total*100)}% no fue facturable.`);
+    if(rent.length){ const enRiesgo = rent.filter(({x})=>x.nivel==="bad").length; bal.push(`De ${pl(rent.length,"proyecto con valor vendido","proyectos con valor vendido")}, ${enRiesgo ? `${pl(enRiesgo,"tiene","tienen")} el margen en riesgo` : "ninguno tiene el margen en riesgo"}.`); }
+    bal.forEach(t=>{ body += wp(t, {after:100}); });
     body += wTable(["Indicador","Valor","Detalle"], [3200,1600,5280], [
       ["Horas trabajadas", h1(rY.totalHoras), `${rY.porEng.filter(e=>e.n>0).length} colaboradores con registros · promedio ${h1(rY.totalHoras/conDatos.length)} por mes`],
       ["Utilización del equipo", pctTxt(uY.pct), `${h1(uY.fact)} en proyectos y servicios; ${h1(uY.noFact)} en capacitación y apoyo interno`],
