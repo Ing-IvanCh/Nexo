@@ -543,7 +543,12 @@ details.ayuda .hint{margin-top:6px;line-height:1.5}
 .pbar-in.warn{background:var(--warn)}
 .pbar-in.bad{background:var(--bad)}
 .pbar-in.neutro{background:var(--sub);opacity:.55}
-.viaje{margin-bottom:6px} .viaje .hint{white-space:nowrap} .vbadges{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.viaje{margin-bottom:6px} .viaje .hint{white-space:nowrap}
+.vcelda{min-width:0}
+/* iPhone: el campo de fecha nativo no respeta el ancho ni la alineación de los demás campos */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:left;min-height:calc(1.25em + 24px)}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-datetime-edit{padding:0} .vbadges{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
 .oaviso{margin-top:4px;color:var(--warn);font-weight:600}
 @media(max-width:560px){.tabs{border-radius:var(--radius-lg)}}
 
@@ -563,6 +568,10 @@ details.ayuda .hint{margin-top:6px;line-height:1.5}
     padding:7px 0;border-bottom:1px solid var(--border);text-align:right;
   }
   .scroll-x td:last-child{border-bottom:none;justify-content:flex-end}
+  .scroll-x td > div{min-width:0}
+  .vcelda{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .vcelda .viaje{text-align:right} .vcelda .viaje .hint{white-space:normal;display:block}
+  .vcelda .vbadges{justify-content:flex-end}
   .scroll-x td.nw .hint, .scroll-x td.num .hint{white-space:normal}
   .scroll-x td::before{
     content:attr(data-label);flex:0 0 auto;text-align:left;color:var(--sub);
@@ -3119,7 +3128,7 @@ function renderOrdenes(p){
       <td data-label="Orden"><b>${escH(o.numero||"—")}</b></td>
       <td data-label="Fecha">${escH(o.fecha||"—")}</td>
       <td data-label="Descripción">${escH(o.descripcion||"—")}${o.nota?`<div class="hint">${escH(o.nota)}</div>`:""}</td>
-      <td data-label="Vendido">${o.dias!=null && o.dias!=="" ? fmtN(o.dias)+" d" : "—"}${Number(o.movilizaciones) > 0 ? `<div class="hint">${fmtN(o.movilizaciones)} movilizaciones</div>` : ""}</td>
+      <td data-label="Vendido"><div>${o.dias!=null && o.dias!=="" ? fmtN(o.dias)+" d" : "—"}${Number(o.movilizaciones) > 0 ? `<div class="hint">${fmtN(o.movilizaciones)} movilizaciones</div>` : ""}</div></td>
       <td data-label="Viajes">${ordenCampoCelda(p, o)}</td>
       <td data-label="Programada">${escH(o.fechaProgramada||"—")}</td>
       <td data-label="Estado"><select class="orden_estado" aria-label="Estado de la orden ${escH(o.numero||"")}" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">${selOpts(ESTADOS_ORDEN, o.estado)}</select></td>
@@ -3213,11 +3222,11 @@ function ordenCampoCelda(p, o){
       ${admin ? (conf ? `<span class="confirmrow">¿Quitar? <button class="tiny bad" data-act="confirm-del-viaje" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}" data-viaje="${escH(v.id)}">Sí</button><button class="tiny" data-act="cancel-confirm">No</button></span>`
         : `<button class="tiny" data-act="viaje-edit" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}" data-viaje="${escH(v.id)}">Editar</button> <button class="tiny bad" data-act="ask-del-viaje" data-orden="${escH(o.id)}" data-viaje="${escH(v.id)}">Quitar</button>`) : ""}</div>`;
   }).join("");
-  return `${lista || `<span class="hint">Sin viajes</span>`}
+  return `<div class="vcelda">${lista || `<span class="hint">Sin viajes</span>`}
     <div class="vbadges">${ej!=null ? `<span class="badge ${vend > 0 && ej > vend ? "b-bloq" : "b-comp"}">${ej} d ejecutados${vend ? ` de ${fmtN(vend)}` : ""}</span>` : ""}
     ${movV ? `<span class="badge ${movU > movV ? "b-bloq" : "b-curso"}">${movU} de ${fmtN(movV)} movilizaciones</span>` : movU ? `<span class="badge b-curso">${pl(movU,"movilización usada","movilizaciones usadas")}</span>` : ""}</div>
     ${avisoFueraDeOrden(p, o)}
-    ${admin && o.estado!=="Cancelada" ? `<button class="tiny" data-act="viaje-new" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">＋ Viaje</button>` : ""}`;
+    ${admin && o.estado!=="Cancelada" ? `<button class="tiny" data-act="viaje-new" data-proj="${escH(p.id)}" data-orden="${escH(o.id)}">＋ Viaje</button>` : ""}</div>`;
 }
 // Formulario de un viaje (se abre con "＋ Viaje" o "Editar" en la fila de la orden).
 function formViaje(p){
@@ -3849,7 +3858,7 @@ function rentabilidadDe(p){
   const cons = consumoParaRentab(p);
   const consPct = cons ? cons.pct : null;
   // Avance: el que escribe contabilidad; en servicios controlados por OC con días, si no lo escribe, días ejecutados / vendidos.
-  let avance = f.avance!=null && f.avance!=="" ? Number(f.avance) : null, avanceAuto = null;
+  let avance = !avancePorDias(p) && f.avance!=null && f.avance!=="" ? Number(f.avance) : null, avanceAuto = null;
   if(avance==null && cons && cons.diasV > 0 && cons.diasE!=null){ avance = Math.min(100, cons.diasE / cons.diasV * 100); avanceAuto = { diasE:cons.diasE, diasV:cons.diasV }; }
   const brecha = avance!=null && consPct!=null ? consPct - avance : null;
   const nivelAvance = brecha==null ? null : brecha > BRECHA_ROJO ? "bad" : brecha > BRECHA_AMARILLO ? "warn" : "ok";
@@ -3871,6 +3880,9 @@ function rentabilidadDe(p){
 // Consumo con el que la rentabilidad compara el avance. Servicios y proyectos controlados por OC: días de campo ejecutados
 // contra vendidos de TODAS sus órdenes (no solo las abiertas, para que no quede en blanco al cerrar la OC). Los demás:
 // el consumo de su presupuesto. null si no hay contra qué medir.
+// Servicios y proyectos controlados por OC con días vendidos: el avance siempre es días ejecutados ÷ días vendidos
+// (el % escrito a mano se ignora, porque se queda viejo apenas el ingeniero vuelve a campo).
+function avancePorDias(p){ return !esContrato(p) && esContratoOrdenes(p) && ordenesVigentes(p).some(o=>Number(o.dias) > 0); }
 function consumoParaRentab(p){
   if(!esContrato(p) && esContratoOrdenes(p)){
     const h = projHoras[p.id]; if(!h || h.loading || h.error) return null;
@@ -3973,7 +3985,8 @@ function renderProjRentab(p){
         <div><label>${conOrdenes && contrato ? "Cupo total del contrato" : "Valor vendido"}</label><input id="rf_venta" ${moneyAttr(f.valorVenta)} placeholder="Ej: 85.000.000"></div>
         <div><label>Costo presupuestado <span class="hint">(opcional, si la oferta lo trae)</span></label><input id="rf_costo" ${moneyAttr(f.costoOferta)} placeholder="Misma moneda"></div>
       </div>
-      <div class="row2"${enOrdenes ? ' style="display:none"' : ""}>
+      ${!enOrdenes && avancePorDias(p) ? `<div class="hint" style="margin-top:10px"><b>Avance automático:</b> ${x && x.avanceAuto ? `${fmtPct(x.avance)} (${fmtN(x.avanceAuto.diasE)} de ${fmtN(x.avanceAuto.diasV)} días de campo ejecutados)` : "se calcula con los días de campo ejecutados ÷ los vendidos en las órdenes"}. En servicios por órdenes no se escribe a mano.</div>` : ""}
+      <div class="row2"${enOrdenes || avancePorDias(p) ? ' style="display:none"' : ""}>
         <div><label>% de avance del proyecto</label><input type="number" id="rf_avance" min="0" max="100" step="1" value="${f.avance!=null?f.avance:""}" placeholder="${x && x.avanceAuto ? `Automático: ${fmtPct(x.avance)} (${fmtN(x.avanceAuto.diasE)} de ${fmtN(x.avanceAuto.diasV)} días)` : "0-100"}"></div>
         <div><label>Avance actualizado el</label><div class="fixedeng" style="font-weight:400">${escH(f.avanceFecha||"—")}</div></div>
       </div>
@@ -4101,7 +4114,7 @@ async function saveRentab(projId){
   const p = projectsList.find(x=>x.id===projId); if(!p) return;
   const num = id=>{ const el = document.getElementById(id); return el && el.value.trim()!=="" ? (el.classList.contains("money") ? parseMoney(el.value) : Number(el.value)) : null; };
   const el = document.getElementById("rf_moneda");
-  const d = { codigo:p.codigo, moneda: el ? el.value : "COP", valorVenta:num("rf_venta"), trm:num("rf_trm"), costoOferta:num("rf_costo"), avance:num("rf_avance") };
+  const d = { codigo:p.codigo, moneda: el ? el.value : "COP", valorVenta:num("rf_venta"), trm:num("rf_trm"), costoOferta:num("rf_costo"), avance: avancePorDias(p) ? null : num("rf_avance") };
   if([d.valorVenta, d.trm, d.costoOferta].some(v=>v!=null && (isNaN(v) || v < 0))){ showMsg("Los valores deben ser números positivos.", "bad"); return; }
   if(d.moneda==="USD" && (d.valorVenta!=null || d.costoOferta!=null) && !(d.trm > 0)){ showMsg("Para valores en USD escribe la TRM usada.", "bad"); return; }
   if(d.moneda!=="USD") d.trm = null;
