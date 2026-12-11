@@ -482,7 +482,16 @@ h4.fgrupo + .row2, h4.fgrupo + label{margin-top:10px}
 .fnota-row{display:flex;gap:8px;align-items:center} .fnota-row input{flex:1}
 .fgpaso{display:flex;gap:8px;align-items:center;margin-top:8px}
 .fgcampo{margin-top:14px}
-.infanual{display:flex;gap:8px;align-items:stretch;min-width:0} .infanual button{flex:1;min-width:0;white-space:normal} .infanual select{width:92px;flex:0 0 92px}
+.dlgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dlgrid button{white-space:normal}
+.dlgrupo{margin:16px 0 8px} .card > .dlgrupo:nth-of-type(1){margin-top:4px}
+.infano{display:flex;align-items:center;gap:10px;min-width:0}
+.infano label{margin:0;font-size:14px;color:var(--sub)}
+.infano select{flex:0 0 120px;width:120px;padding-top:6px;padding-bottom:6px;min-height:0;align-self:stretch}
+.dlanio{display:flex;gap:12px;align-items:stretch}
+.dlanio button{flex:0 1 calc((100% - 16px) / 3);width:auto}
+h4.cbh + h4.dlgrupo{border-top:0;padding-top:0}
+@media (max-width:760px){ .dlgrid{grid-template-columns:1fr} .dlanio{flex-direction:column} .dlanio button{flex:auto;width:100%} }
 .fgpaso input{flex:1;min-width:0} .fgpaso select{width:150px;flex:0 0 150px}
 .fgbtns{display:flex;gap:4px}
 .entlect{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px 24px}
@@ -3515,13 +3524,18 @@ function renderInformes(){
   ${puede("gestion.ver") ? renderInfBaseCotizar() : ""}
   <div class="card">
     <h4 class="cbh" style="margin-top:0">Descargas</h4>
-    <div class="hint" style="margin-bottom:8px">Informes del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>); el anual usa el año que elijas a su lado. El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
-    <div class="infgrid">
+    <h4 class="fgrupo dlgrupo">Del mes · ${monthLabel(selectedMonth)}</h4>
+    <div class="infgrid dlgrid">
       <button class="secondary" id="btn_download_word">${icono("doc")}Informe mensual de gestión (Word)</button>
-      <div class="infanual"><button class="secondary" id="btn_word_anual">${icono("doc")}Informe anual de gestión (Word)</button>
-        <select id="inf_anio" aria-label="Año del informe anual">${aniosInforme().map(a=>`<option value="${a}" ${a===anioInforme?"selected":""}>${a}</option>`).join("")}</select></div>
       <button class="secondary" id="btn_download_xlsx">${icono("tabla")}Actividades del mes por ingeniero (Excel)</button>
       ${puede("informes.comp") ? `<button class="secondary" id="btn_cb_word">${icono("doc")}Compensatorios y bonos (Word)</button>` : ""}
+    </div>
+    <div class="hint" style="margin-top:6px">Usan el mes seleccionado arriba. El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
+    <h4 class="fgrupo dlgrupo">Del año</h4>
+    <div class="dlanio">
+      <div class="infano"><label for="inf_anio">Año</label>
+        <select id="inf_anio">${aniosInforme().map(a=>`<option value="${a}" ${a===anioInforme?"selected":""}>${a}</option>`).join("")}</select></div>
+      <button class="secondary" id="btn_word_anual">${icono("doc")}Informe anual de gestión (Word)</button>
     </div>
     <div class="msg ${formMsg?formMsgType:""}" id="msgbox4" style="margin-top:10px">${escH(formMsg)}</div>
   </div>
