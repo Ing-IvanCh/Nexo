@@ -482,6 +482,7 @@ h4.fgrupo + .row2, h4.fgrupo + label{margin-top:10px}
 .fnota-row{display:flex;gap:8px;align-items:center} .fnota-row input{flex:1}
 .fgpaso{display:flex;gap:8px;align-items:center;margin-top:8px}
 .fgcampo{margin-top:14px}
+.infanual{display:flex;gap:8px;align-items:stretch;min-width:0} .infanual button{flex:1;min-width:0;white-space:normal} .infanual select{width:92px;flex:0 0 92px}
 .fgpaso input{flex:1;min-width:0} .fgpaso select{width:150px;flex:0 0 150px}
 .fgbtns{display:flex;gap:4px}
 .entlect{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px 24px}
@@ -1506,6 +1507,10 @@ function wireEvents(){
 
   const btnWord = document.getElementById("btn_download_word");
   if(btnWord) btnWord.onclick = downloadWordReport;
+  const btnAnual = document.getElementById("btn_word_anual");
+  if(btnAnual) btnAnual.onclick = downloadWordAnual;
+  const selAnio = document.getElementById("inf_anio");
+  if(selAnio) selAnio.onchange = e=>{ anioInforme = Number(e.target.value) || anioInforme; };
   const btnXlsx = document.getElementById("btn_download_xlsx");
   if(btnXlsx) btnXlsx.onclick = downloadExcelMes;
 
@@ -3510,9 +3515,11 @@ function renderInformes(){
   ${puede("gestion.ver") ? renderInfBaseCotizar() : ""}
   <div class="card">
     <h4 class="cbh" style="margin-top:0">Descargas</h4>
-    <div class="hint" style="margin-bottom:8px">Informes del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>). El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
+    <div class="hint" style="margin-bottom:8px">Informes del mes seleccionado arriba (<b>${monthLabel(selectedMonth)}</b>); el anual usa el año que elijas a su lado. El consumo de horas por proyecto es acumulado desde que inició cada proyecto.</div>
     <div class="infgrid">
       <button class="secondary" id="btn_download_word">${icono("doc")}Informe mensual de gestión (Word)</button>
+      <div class="infanual"><button class="secondary" id="btn_word_anual">${icono("doc")}Informe anual de gestión (Word)</button>
+        <select id="inf_anio" aria-label="Año del informe anual">${aniosInforme().map(a=>`<option value="${a}" ${a===anioInforme?"selected":""}>${a}</option>`).join("")}</select></div>
       <button class="secondary" id="btn_download_xlsx">${icono("tabla")}Actividades del mes por ingeniero (Excel)</button>
       ${puede("informes.comp") ? `<button class="secondary" id="btn_cb_word">${icono("doc")}Compensatorios y bonos (Word)</button>` : ""}
     </div>
@@ -4456,6 +4463,7 @@ function renderCompDetalle(r){
   const movRow = d=>`<tr>
       <td data-label="Fecha">${d.fecha}</td><td data-label="Día">${diaLabel(d.fecha)}</td>
       <td data-label="Concepto">${escH(d.concepto)}</td>
+      <td data-label="Proyecto">${d.signo>0 && d.proyecto ? `${escH(d.proyecto)}${d.actividad ? `<div class="hint">${escH(d.actividad)}</div>` : ""}` : `<span class="hint">—</span>`}</td>
       <td data-label="Días" style="font-weight:600;color:${d.signo>0?"var(--ok)":"var(--bad)"}">${dhHtml(d.h, d.signo>0?"+":"−")}</td>
       <td data-label="">${d.signo>0 && puedeElegirPago(d) ? `<button class="tiny" data-act="cb-trat" data-id="${escH(d._id)}" data-v="Pago">Pasar a pago en dinero</button>` : ""}</td></tr>`;
   const movMes = movs.filter(d=>d.fecha.slice(0,7)===selectedMonth);
@@ -4467,7 +4475,7 @@ function renderCompDetalle(r){
       <td data-label="Mes de pago">${monthLabel(s.domSaldoMesPago)}</td>
       <td data-label=""><button class="tiny" data-act="cb-saldo-pago" data-eng="${escH(r.name)}" data-kind="dom">Desmarcar</button></td></tr>` : "")
     + pagados.map(d=>`<tr>
-      <td data-label="Fecha">${d.fecha} · ${diaLabel(d.fecha)}</td><td data-label="Detalle">${escH(d.detalle||d.actividad||"")}</td><td data-label="Días">${dhHtml(d.h)}</td>
+      <td data-label="Fecha">${d.fecha} · ${diaLabel(d.fecha)}</td><td data-label="Detalle">${escH(d.detalle||d.actividad||"")}${d.proyecto?`<div class="hint">${escH(d.proyecto)}</div>`:""}</td><td data-label="Días">${dhHtml(d.h)}</td>
       <td data-label="Mes de pago">${d.mesPago?monthLabel(d.mesPago):"—"}</td>
       <td data-label=""><button class="tiny" data-act="cb-dom-pago" data-id="${escH(d._id)}">Desmarcar</button></td></tr>`).join("");
   const nPagados = pagados.length + (r.domSaldoH>0 && s.domSaldoMesPago ? 1 : 0);
@@ -4486,8 +4494,8 @@ function renderCompDetalle(r){
     ${pagoRows ? cbTable(["Fecha","Día","Detalle","Días",""], pagoRows) : `<div class="empty">Nada pendiente por pagar.</div>`}
 
     <h4 class="cbh">Movimientos de compensatorio · ${monthLabel(selectedMonth)}</h4>
-    ${movMes.length ? cbTable(["Fecha","Día","Concepto","Días",""], movMes.map(movRow).join("")) : `<div class="empty">Sin movimientos en este mes.</div>`}
-    ${movOtros.length ? cbFold("comp-otros-"+k, `Movimientos de otros meses (${movOtros.length})`, cbTable(["Fecha","Día","Concepto","Días",""], movOtros.map(movRow).join(""))) : ""}
+    ${movMes.length ? cbTable(["Fecha","Día","Concepto","Proyecto","Días",""], movMes.map(movRow).join("")) : `<div class="empty">Sin movimientos en este mes.</div>`}
+    ${movOtros.length ? cbFold("comp-otros-"+k, `Movimientos de otros meses (${movOtros.length})`, cbTable(["Fecha","Día","Concepto","Proyecto","Días",""], movOtros.map(movRow).join(""))) : ""}
     ${nPagados ? cbFold("comp-pagados-"+k, `Ya pagados en dinero (${nPagados})`, cbTable(["Fecha","Detalle","Días","Mes de pago",""], pagadosRows)) : ""}
 
     ${cbFold("comp-saldo-"+k, `${SALDO_HIST_LABEL} (corregir)`, `
@@ -4682,15 +4690,15 @@ async function downloadCompBonosReport(){
     rows.map(({r,m})=>[r.name, fmtDH(m.domIni), "+"+fmtDH(m.domGen), "−"+fmtDH(m.domPag), fmtDH(m.domFin)]));
   const compMovs = [];
   rows.forEach(({r,m})=>{
-    r.tiempo.filter(x=>m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, esMovilizacion(x) ? "Extra · movilización → compensatorio" : "Extra → compensatorio", "+"+fmtDH(x.h)]));
-    r.tomados.filter(x=>m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, "Compensatorio tomado", "−"+fmtDH(x.h)]));
-    r.pago.filter(x=>m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, "Extra domingo/festivo → pago en dinero" + (x.pagado ? ` (pagado ${monthLabel(x.mesPago)})` : " (pendiente)"), fmtDH(x.h)]));
-    r.pago.filter(x=>x.pagado && x.mesPago===ym && !m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, "Pago en dinero de domingo/festivo anterior", fmtDH(x.h)]));
-    if(r.saldo.domSaldoMesPago===ym && r.domSaldoH>0) compMovs.push(["—", "—", r.name, "Pago de domingos del saldo histórico", fmtDH(r.domSaldoH)]);
+    r.tiempo.filter(x=>m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, esMovilizacion(x) ? "Extra · movilización → compensatorio" : "Extra → compensatorio", x.proyecto||"—", "+"+fmtDH(x.h)]));
+    r.tomados.filter(x=>m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, "Compensatorio tomado", "—", "−"+fmtDH(x.h)]));
+    r.pago.filter(x=>m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, "Extra domingo/festivo → pago en dinero" + (x.pagado ? ` (pagado ${monthLabel(x.mesPago)})` : " (pendiente)"), x.proyecto||"—", fmtDH(x.h)]));
+    r.pago.filter(x=>x.pagado && x.mesPago===ym && !m.inMes(x.fecha)).forEach(x=>compMovs.push([x.fecha, diaLabel(x.fecha), r.name, "Pago en dinero de domingo/festivo anterior", x.proyecto||"—", fmtDH(x.h)]));
+    if(r.saldo.domSaldoMesPago===ym && r.domSaldoH>0) compMovs.push(["—", "—", r.name, "Pago de domingos del saldo histórico", "—", fmtDH(r.domSaldoH)]);
   });
   compMovs.sort((a,b)=> a[2].localeCompare(b[2]) || a[0].localeCompare(b[0]));
   body += wp("1.3 Detalle de movimientos del mes", {bold:true, size:19, after:80});
-  body += compMovs.length ? wTable(["Fecha","Día","Colaborador","Concepto","Días"], [1300,1100,1800,4080,1800], compMovs)
+  body += compMovs.length ? wTable(["Fecha","Día","Colaborador","Concepto","Proyecto","Días"], [1150,950,1600,2600,2180,1100], compMovs)
     : wp("Sin movimientos de compensatorio en el periodo.", {italics:true, color:"6B7280"});
 
   // 2. Bonos de campo
@@ -5223,6 +5231,203 @@ async function downloadWordReport(){
     const blob = await buildMembreteDocx(body, images);
     await downloadsCap.save({ filename: `Informe_Gestion_${selectedMonth}.docx`, data: blob });
     showMsg("Informe mensual de gestión descargado.", "ok");
+  }catch(err){
+    showMsg("No se pudo generar el Word: " + (err.message||err.code), "bad");
+  }
+}
+
+// ---------- Informe anual de gestión (Word) ----------
+// Lee todos los registros del año elegido y arma: resumen, mes a mes, equipo, proyectos y servicios, clientes,
+// costos y rentabilidad (solo para quien ve costos) y conclusiones. Reutiliza los cálculos del informe mensual
+// cambiando por un momento los registros y el mes de trabajo (todo es síncrono, la pantalla no se redibuja en medio).
+const ANIO_INICIO_NEXO = 2026;
+let anioInforme = new Date().getFullYear();
+function aniosInforme(){ const hoy = new Date().getFullYear(), out = []; for(let a = hoy; a >= ANIO_INICIO_NEXO; a--) out.push(a); return out; }
+function conPeriodo(entries, ym, fn){
+  const prevE = allEntries, prevM = selectedMonth;
+  allEntries = entries; selectedMonth = ym;
+  try{ return fn(); } finally { allEntries = prevE; selectedMonth = prevM; }
+}
+async function downloadWordAnual(){
+  if(!downloadsCap){ showMsg("La descarga no está disponible en esta vista.", "bad"); return; }
+  if(typeof JSZip === "undefined"){ showMsg("No se pudo cargar el generador de Word. Intenta de nuevo.", "bad"); return; }
+  const Y = String(anioInforme), ini = Y+"-01-01", fin = Y+"-12-31";
+  showMsg(`Preparando el informe anual ${Y}…`, "ok");
+  let regs;
+  try{
+    const snap = await db.collection("activities").where("fecha",">=",ini).where("fecha","<=",fin).limit(20000).get();
+    regs = snap.docs.map(d=>({ _id:d.id, ...d.data() }));
+  }catch(err){ showMsg("No se pudieron leer los registros del año: " + (err.message||err.code), "bad"); return; }
+  await loadConsumoProyectos();
+  const conCostos = puede("costos.ver");
+  const h1 = v => fmtN(Math.round((Number(v)||0)*10)/10)+" h";
+  const pctTxt = v => v==null ? "—" : Math.round(v)+"%";
+  const dias = h => fmtN(Math.round((Number(h)||0)/MAX_HORAS*10)/10)+" d";
+  const hd = t => wHeading(t).replace("<w:pPr>", "<w:pPr><w:keepNext/>");
+  const nota = t => wp(t, {italics:true, color:"6B7280", size:16});
+  const fechaCorte = new Date().toLocaleDateString("es-CO",{day:"numeric",month:"long",year:"numeric"});
+  const images = [];
+  // Datos del año completo
+  const rY = conPeriodo(regs, Y+"-01", buildReportData);
+  rY.start = ini; rY.end = fin;
+  const uY = utilizacionMes(rY);
+  const totalExtra = rY.extras.reduce((a,x)=>a+x.total,0), totalDom = rY.extras.reduce((a,x)=>a+x.dominical,0);
+  const totalAus = Object.values(rY.ausencias).reduce((a,h)=>a+h,0);
+  // Mes a mes
+  const meses = Array.from({length:12}, (_,i)=>{
+    const ym = `${Y}-${String(i+1).padStart(2,"0")}`;
+    const lista = regs.filter(d=>(d.fecha||"").slice(0,7)===ym);
+    if(!lista.length) return { ym, vacio:true };
+    const r = conPeriodo(lista, ym, buildReportData), u = utilizacionMes(r);
+    return { ym, r, u, extra: r.extras.reduce((a,x)=>a+x.total,0), aus: Object.values(r.ausencias).reduce((a,h)=>a+h,0), personas: r.porEng.filter(e=>e.n>0).length };
+  });
+  const conDatos = meses.filter(m=>!m.vacio);
+  // Días en campo por colaborador y por código (1 por persona y fecha con "Servicio (en campo)")
+  const campoEng = {}, campoCod = {};
+  new Set(regs.filter(d=>d.actividad===ACTIVIDAD_CAMPO && (Number(d.horas)||0)>0).map(d=>d.engineer+"|"+d.fecha+"|"+codigoProyecto(d.proyecto))).forEach(k=>{
+    const [e,,c] = k.split("|"); campoEng[e] = (campoEng[e]||0)+1; if(c) campoCod[c] = (campoCod[c]||0)+1; });
+  const diasCampoTot = new Set(regs.filter(d=>d.actividad===ACTIVIDAD_CAMPO && (Number(d.horas)||0)>0).map(d=>d.engineer+"|"+d.fecha)).size;
+  // Proyectos y servicios del año (sin capacitaciones)
+  const proys = rY.horasPorProyectoIng.filter(p=>p.categoria==="Proyecto" || p.categoria==="Servicio").sort((a,b)=>b.total-a.total);
+  const factTot = proys.reduce((a,p)=>a+p.total,0);
+  // Órdenes con fecha en el año y movilizaciones (viajes con salida en el año)
+  const ordDe = p => (p.ordenes||[]).filter(o=>o.estado!=="Cancelada" && (o.fecha||"").slice(0,4)===Y);
+  const movDe = p => (p.ordenes||[]).reduce((a,o)=>a + viajesDe(o).filter(v=>(v.salida||"").slice(0,4)===Y).length, 0);
+  const movTot = projectsList.reduce((a,p)=>a+movDe(p), 0);
+  // Clientes
+  const cli = {};
+  proys.forEach(p=>{
+    const c = String((p.proyecto && p.proyecto.cliente) || "Sin cliente").trim().toUpperCase();
+    const x = cli[c] || (cli[c] = { cliente:c, horas:0, cods:[] });
+    x.horas += p.total; x.cods.push(p.codigo);
+  });
+  const clientes = Object.values(cli).sort((a,b)=>b.horas-a.horas);
+  // Costos y rentabilidad (solo para quien ve costos)
+  const cm = conCostos ? conPeriodo(regs, Y+"-01", ()=>costosDelMes(rY)) : null;
+  const codsAnio = new Set(proys.map(p=>p.codigo));
+  const rent = conCostos ? proyectosConVenta().filter(({p,x})=>x && !x.sinTrm && !x.cargando && !x.error && codsAnio.has(String(p.codigo||"").trim())) : [];
+  const nS = {}; let n = 1; ["res","mes","eq","proy","cli"].forEach(k=>nS[k]=n++); if(conCostos) nS.cost = n++; nS.concl = n++;
+
+  let body = "";
+  body += wp("INFORME ANUAL DE GESTIÓN", {bold:true, color:"1F4E78", size:32, after:40});
+  body += wp("Área de Proyectos", {bold:true, color:"6B7280", size:24, after:20});
+  body += wp(`Año ${Y}   ·   Corte: ${fechaCorte}`, {italics:true, color:"6B7280", size:20, after:260});
+  if(!regs.length){
+    body += wp(`No hay actividades registradas en Nexo durante ${Y}.`);
+  } else {
+    const primerMes = conDatos[0].ym, ultimoMes = conDatos[conDatos.length-1].ym;
+    if(primerMes !== Y+"-01" || conDatos.length < 12) body += nota(`El informe cubre lo registrado en Nexo: ${conDatos.length === 1 ? `solo ${monthLabel(primerMes)}` : `de ${monthLabel(primerMes)} a ${monthLabel(ultimoMes)}`}${conDatos.length < (Number(ultimoMes.slice(5))-Number(primerMes.slice(5))+1) ? " (algunos meses intermedios sin registros)" : ""}. Los meses sin registros no se cuentan en los promedios.`);
+
+    // 1. Resumen del año
+    body += hd(`${nS.res}. Resumen del año`);
+    const nP = proys.filter(p=>p.categoria==="Proyecto").length, nSv = proys.filter(p=>p.categoria==="Servicio").length;
+    body += wTable(["Indicador","Valor","Detalle"], [3200,1600,5280], [
+      ["Horas trabajadas", h1(rY.totalHoras), `${rY.porEng.filter(e=>e.n>0).length} colaboradores con registros · promedio ${h1(rY.totalHoras/conDatos.length)} por mes`],
+      ["Utilización del equipo", pctTxt(uY.pct), `${h1(uY.fact)} en proyectos y servicios; ${h1(uY.noFact)} en capacitación y apoyo interno`],
+      ["Proyectos y servicios atendidos", String(proys.length), `${pl(nP,"proyecto","proyectos")} y ${pl(nSv,"servicio","servicios")} con horas en el año`],
+      ["Clientes atendidos", String(clientes.length), clientes.slice(0,3).map(c=>`${c.cliente} ${Math.round(c.horas/(factTot||1)*100)}%`).join(" · ") || "—"],
+      ["Días en campo", String(diasCampoTot), `${pl(movTot,"movilización registrada","movilizaciones registradas")} en las órdenes`],
+      ["Horas extra", h1(totalExtra), totalExtra ? `${h1(totalDom)} en domingos o festivos` : "Sin horas extra"],
+      ["Ausencias", dias(totalAus), Object.keys(rY.ausencias).length ? Object.entries(rY.ausencias).map(([t,h])=>`${t}: ${dias(h)}`).join(" · ") : "Sin ausencias"],
+      ...(cm ? [["Costo del área en el año", fmtCOP(cm.total), `${cm.total ? Math.round(cm.noFacturable/cm.total*100) : 0}% en capacitación y apoyo interno (no facturable)`]] : [])
+    ]);
+    const hall = [];
+    if(proys[0]) hall.push(`El ${proys[0].nombre} fue el de más horas del año: ${h1(proys[0].total)}, el ${Math.round(proys[0].total/(rY.totalHoras||1)*100)}% de lo trabajado.`);
+    if(clientes[0] && factTot) hall.push(`${clientes[0].cliente} concentró el ${Math.round(clientes[0].horas/factTot*100)}% de las horas en proyectos y servicios.`);
+    const mMax = conDatos.slice().sort((a,b)=>b.r.totalHoras-a.r.totalHoras)[0];
+    if(mMax && conDatos.length > 1) hall.push(`El mes con más horas fue ${monthLabel(mMax.ym)} (${h1(mMax.r.totalHoras)}, utilización ${pctTxt(mMax.u.pct)}).`);
+    const bajaUtil = uY.filas.filter(f=>f.pct!=null && f.pct < 50);
+    if(bajaUtil.length) hall.push(`Con menos del 50% de su tiempo en trabajo facturable durante el año: ${bajaUtil.map(f=>`${f.name} (${Math.round(f.pct)}%)`).join(", ")}.`);
+    if(hall.length){ body += wp("Hallazgos del año", {bold:true, size:19, after:60, keepNext:true}); hall.forEach(t=>{ body += wBullet(t); }); }
+
+    // 2. Mes a mes
+    body += hd(`${nS.mes}. Mes a mes`);
+    if(conDatos.length > 1){
+      const png = drawBarChartPNG(`Horas trabajadas por mes · ${Y}`, conDatos.map(m=>monthLabel(m.ym).slice(0,3)), conDatos.map(m=>m.r.totalHoras), conDatos.map(()=>"#1F4E78"));
+      const img = wImage(png, images.length+1, 440, 230); images.push({base64:img.base64, relId:images.length+1}); body += img.xml;
+    }
+    // Solo los meses desde el primero con registros hasta el último que ya pasó (o el último con registros)
+    const mesHoy = todayStr().slice(0,7);
+    const hastaMes = mesHoy.slice(0,4)===Y && mesHoy > ultimoMes ? mesHoy : ultimoMes;
+    body += wTable(["Mes","Horas trabajadas","Facturables","Utilización","Horas extra","Ausencias","Colaboradores"], [1700,1400,1400,1200,1300,1300,1780],
+      meses.filter(m=>m.ym>=primerMes && m.ym<=hastaMes).map(m=> m.vacio ? [monthLabel(m.ym), "Sin registros", "—", "—", "—", "—", "—"]
+        : [monthLabel(m.ym), h1(m.r.totalHoras), h1(m.u.fact), pctTxt(m.u.pct), h1(m.extra), m.aus ? dias(m.aus) : "—", String(m.personas)])
+      .concat([["Total del año", h1(rY.totalHoras), h1(uY.fact), pctTxt(uY.pct), h1(totalExtra), totalAus ? dias(totalAus) : "—", String(rY.porEng.filter(e=>e.n>0).length)]]));
+
+    // 3. Equipo
+    body += hd(`${nS.eq}. Equipo`);
+    body += wTable(["Colaborador","Horas trabajadas","Facturables","Utilización","Horas extra","Días en campo","Ausencias","Donde más trabajó"], [1600,1150,1100,1000,1050,1000,1250,1930],
+      rY.porEng.filter(e=>e.n>0).map(e=>{
+        const f = uY.filas.find(x=>x.name===e.name) || {};
+        const top = proys.filter(p=>p.eng[e.name]).sort((a,b)=>b.eng[e.name].h-a.eng[e.name].h).slice(0,3).map(p=>`${p.codigo} (${fmtN(Math.round(p.eng[e.name].h))} h)`).join(", ");
+        return [e.name, h1(e.horas), h1(f.fact), pctTxt(f.pct), h1(e.horasExtra), String(campoEng[e.name]||0), e.horasAusencia ? dias(e.horasAusencia) : "—", top || "—"];
+      }));
+    body += nota("Facturables = horas en proyectos y servicios. Ausencias en días de 8.5 h (vacaciones, compensatorios, incapacidades, permisos y licencias). Días en campo: fechas con actividad \"Servicio (en campo)\".");
+
+    // 4. Proyectos y servicios
+    body += hd(`${nS.proy}. Proyectos y servicios`);
+    if(proys.length){
+      body += wTable(["Código / nombre","Tipo","Horas del año","Colaboradores","Órdenes y campo","Estado y consumo"], [2700,900,1050,2280,1500,1650],
+        proys.map(p=>{
+          const pr = p.proyecto;
+          const quien = Object.entries(p.eng).sort((a,b)=>b[1].h-a[1].h).map(([nm,v])=>`${nm} ${fmtN(Math.round(v.h))} h`).join(" · ");
+          const os = pr ? ordDe(pr) : [], mv = pr ? movDe(pr) : 0, dc = campoCod[p.codigo]||0;
+          const ordTxt = [os.length ? pl(os.length,"orden","órdenes") + (os.some(o=>o.dias) ? ` (${fmtN(os.reduce((a,o)=>a+(Number(o.dias)||0),0))} días vendidos)` : "") : "", dc ? `${dc} días en campo` : "", mv ? pl(mv,"movilización","movilizaciones") : ""].filter(Boolean).join(" · ") || "—";
+          const c = pr ? consumoDe(pr) : null;
+          const cons = !pr ? "Sin ficha" : `${estadoProy(pr)}${c && !c.cargando && !c.error && !c.sinAbiertas && c.pres ? ` · ${Math.round(c.pct)}% del presupuesto` : ""}`;
+          return [p.nombre, p.categoria, h1(p.total), quien, ordTxt, cons];
+        }));
+      body += nota("Horas del año: registradas entre enero y diciembre. Estado y consumo: estado actual del proyecto y consumo acumulado frente a su presupuesto a la fecha de corte.");
+    } else body += nota("No se registraron horas en proyectos ni servicios en el año.");
+
+    // 5. Clientes
+    body += hd(`${nS.cli}. Clientes`);
+    if(clientes.length){
+      body += wTable(["Cliente","Horas del año","% de las horas facturables","Proyectos y servicios"], [2800,1500,1800,3980],
+        clientes.map(c=>[c.cliente, h1(c.horas), pctTxt(factTot ? c.horas/factTot*100 : null), c.cods.join(", ")]));
+    } else body += nota("Sin horas en proyectos ni servicios en el año.");
+
+    // 6. Costos y rentabilidad (solo quien ve costos)
+    if(conCostos){
+      body += hd(`${nS.cost}. Costos y rentabilidad`);
+      if(!cm) body += nota("Aún no hay salarios registrados: los costos se calculan cuando se configuran en la página Costos.");
+      else {
+        body += wp(`Costo total del área en ${Y}: ${fmtCOP(cm.total)} (mano de obra ${fmtCOP(cm.mo)}, recargos ${fmtCOP(cm.recargo)}, bono de campo ${fmtCOP(cm.bono)} y gastos ${fmtCOP(cm.gastos)}). De este total, ${fmtCOP(cm.noFacturable)} (${cm.total ? Math.round(cm.noFacturable/cm.total*100) : 0}%) corresponde a capacitación y apoyo interno.`, {after:120});
+        body += wTable(["Código / nombre","Mano de obra","Recargos","Bono de campo","Gastos","Total del año"], [3280,1400,1250,1300,1250,1600],
+          cm.lista.map(f=>[f.nombre, fmtCOP(f.mo), fmtCOP(f.recargo), fmtCOP(f.bono), fmtCOP(f.gastos), fmtCOP(f.total)])
+            .concat([["Total del área", fmtCOP(cm.mo), fmtCOP(cm.recargo), fmtCOP(cm.bono), fmtCOP(cm.gastos), fmtCOP(cm.total)]]));
+        body += nota("Costo de la hora con el salario y el factor prestacional registrados hoy en la página Costos.");
+      }
+      if(rent.length){
+        body += wp("Rentabilidad de los proyectos con horas en el año", {bold:true, size:19, after:60, keepNext:true});
+        body += wTable(["Código / nombre","Vendido","Costo a la fecha","Margen a la fecha","Avance / consumo","Margen al cierre (pronóstico)"], [2780,1500,1500,1300,1400,1600],
+          rent.map(({p,x})=>[`${p.codigo} - ${p.nombre||p.cliente||""}`, fmtCOP(x.venta), fmtCOP(x.costo), `${fmtCOP(x.margen)} (${pctTxt(x.margenPct)})`,
+            avanceConsumoTxt(x, false), x.pron ? `${fmtCOP(x.pron.margen)} (${pctTxt(x.pron.margenPct)})` : "—"]));
+        body += nota("Rentabilidad acumulada de cada proyecto desde su inicio hasta la fecha de corte (no solo lo del año).");
+      }
+    }
+
+    // Conclusiones
+    body += hd(`${nS.concl}. Conclusiones y recomendaciones`);
+    const acc = [];
+    if(bajaUtil.length) acc.push(`Revisar la asignación de ${bajaUtil.map(f=>f.name).join(", ")} a proyectos o servicios facturables.`);
+    if(clientes[0] && factTot && clientes[0].horas/factTot > 0.5) acc.push(`Más de la mitad de las horas facturables fueron para ${clientes[0].cliente}: conviene diversificar clientes para reducir la dependencia.`);
+    const sobre = proys.map(p=>p.proyecto).filter(Boolean).map(p=>({ p, c:consumoDe(p) })).filter(({c})=>c && !c.cargando && !c.error && !c.sinAbiertas && c.pres && c.pct > 100);
+    if(sobre.length) acc.push(`Revisar cómo se estimaron ${sobre.map(({p,c})=>`${p.codigo} (${Math.round(c.pct)}%)`).join(", ")}: superaron su presupuesto. Sirve de base para cotizar mejor.`);
+    const sinCod = rY.horasCat["Apoyo interno / sin código"]||0;
+    if(sinCod && rY.totalHoras && sinCod/rY.totalHoras > 0.15) acc.push(`El ${Math.round(sinCod/rY.totalHoras*100)}% de las horas quedó sin código de proyecto: asignarles código permite atribuirlas y cobrarlas.`);
+    if(cm && cm.total && cm.noFacturable/cm.total > 0.3) acc.push(`El ${Math.round(cm.noFacturable/cm.total*100)}% del costo del área fue no facturable (capacitación y apoyo interno).`);
+    rent.filter(({x})=>x.nivel==="bad").forEach(({p,x})=>acc.push(`Revisar costos y alcance del ${p.codigo}: su margen ${x.pron ? "pronosticado al cierre" : "a la fecha"} es ${Math.round(x.margenRef)}%.`));
+    if(totalDom) acc.push(`Se registraron ${h1(totalDom)} extra en domingos o festivos durante el año: revisar la planeación de servicios en campo.`);
+    if(cm && cm.sinSalario.length) acc.push(`Registrar el salario de ${cm.sinSalario.join(", ")} para costear todas sus horas.`);
+    if(acc.length) acc.forEach(t=>{ body += wBullet(t); });
+    else body += wp("El año no presenta alertas que requieran acción.", {color:"374151"});
+  }
+  body += wp("Informe generado a partir del registro digital de actividades del Área de Proyectos.", {italics:true,color:"6B7280",size:16, after:0});
+  try{
+    const blob = await buildMembreteDocx(body, images);
+    await downloadsCap.save({ filename: `Informe_Anual_${Y}.docx`, data: blob });
+    showMsg(`Informe anual ${Y} descargado.`, "ok");
   }catch(err){
     showMsg("No se pudo generar el Word: " + (err.message||err.code), "bad");
   }
